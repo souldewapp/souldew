@@ -4726,5 +4726,7 @@
   "feed.clockOffSolo": "Orologio del gioco di nuovo all’ora del computer",
   "feed.clockSolo": "Orologio del gioco: {offset}",
   "linkplay.restartedMine": "Il tuo gioco è ripartito dal tuo ultimo salvataggio nel gioco, così il tuo partner ti vede nella Sala Unione. Scegli «Continua» e torna lì. Salva nel gioco prima del prossimo link: così non perdi nulla.",
-  "linkplay.restartedOther": "Il gioco di {name} è ripartito dal suo ultimo salvataggio per il link: dagli un momento per tornare nella Sala Unione."
+  "linkplay.restartedOther": "Il gioco di {name} è ripartito dal suo ultimo salvataggio per il link: dagli un momento per tornare nella Sala Unione.",
+  "new.ownStartersInfo": "In questo gioco vengono randomizzati solo gli starter: ogni giocatore riceve tre Pokémon scelti tra tutti quelli dell’hack, dalla Gen 1 alla 9. Il resto del gioco resta com’è.",
+  "new.ownStartersOk": "{n} Pokémon tra cui scegliere gli starter · in questo gioco vengono randomizzati solo gli starter"
 }

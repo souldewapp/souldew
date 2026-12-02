@@ -4726,5 +4726,7 @@
   "feed.clockOffSolo": "Spieluhr zurück auf der Uhrzeit des Computers",
   "feed.clockSolo": "Spieluhr: {offset}",
   "linkplay.restartedMine": "Dein Spiel ist von deinem letzten Speicherstand im Spiel neu gestartet, damit dein Partner dich im Union-Raum sieht. Wähle „Weiter“ und geh wieder dorthin. Speichere vor dem nächsten Link im Spiel – dann geht nichts verloren.",
-  "linkplay.restartedOther": "Das Spiel von {name} ist für den Link von seinem letzten Speicherstand neu gestartet – gib {name} einen Moment, um zurück in den Union-Raum zu kommen."
+  "linkplay.restartedOther": "Das Spiel von {name} ist für den Link von seinem letzten Speicherstand neu gestartet – gib {name} einen Moment, um zurück in den Union-Raum zu kommen.",
+  "new.ownStartersInfo": "In diesem Spiel werden nur die Starter randomisiert: Jede Person bekommt drei Pokémon, die aus allen Pokémon des Hacks gezogen werden – Gen 1 bis 9. Der Rest des Spiels bleibt, wie er ist.",
+  "new.ownStartersOk": "{n} Pokémon, aus denen die Starter gezogen werden · in diesem Spiel werden nur die Starter randomisiert"
 }

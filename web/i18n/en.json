@@ -2520,6 +2520,8 @@
   "new.noUprSolo": "The randomizer (Universal Pokémon Randomizer ZX) is missing – you can still play the Nuzlocke without it.",
   "new.ok": "{n} Pokémon · randomizer supported",
   "new.ownRandomizer": "souldew can’t randomize {hack} – but the hack has a randomizer of its own: switch it on in the game’s options when you start a new game.",
+  "new.ownStartersInfo": "Only the starters are randomized in this game: each player gets three Pokémon picked from all the Pokémon the hack has – Gen 1 to 9. The rest of the game stays as it is.",
+  "new.ownStartersOk": "{n} Pokémon to pick the starters from · only the starters are randomized in this game",
   "new.ownWorld": "Each player gets their own world",
   "new.ownWorldHint": "Same settings for everyone, but each player’s randomized game is their own.",
   "new.pairChip": "Both editions",
