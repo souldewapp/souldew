@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { RUNS_DIR } from './paths.mjs';
 import { preparePatchedRom, fileSha1 } from './roms.mjs';
 import { runBridge, randomizerError } from './toolchain.mjs';
+import { ownRandomizerOf, randomizeOwn, ownLog } from './ownrando.mjs';
 import { checkCtrSpace, ctrProgress, ctrRandoError, hashFile, ncchSizeOf } from './ctrrando.mjs';
 import { toProperties } from '../../shared/randomizer-options.mjs';
 import { diffRoms } from '../../shared/nds.mjs';
@@ -461,7 +462,9 @@ async function buildInto(opts, onLog, onProgress, bridge) {
     patchedSha1: patched.sha1,
     randomizer: {
       enabled: opts.randomize !== false,
-      tool: 'UPR ZX 4.6.1 + SoulLinkBridge',
+      // a game UPR ZX can't load but we randomize ourselves (server/lib/ownrando.mjs: Boundless Black 2's starters)
+      ...(opts.randomize !== false && !ctr && ownRandomizerOf(patched.header) ? { own: ownRandomizerOf(patched.header) } : {}),
+      tool: opts.randomize !== false && !ctr && ownRandomizerOf(patched.header) ? 'souldew own randomizer' : 'UPR ZX 4.6.1 + SoulLinkBridge',
       values: opts.values || {},
       seeds: seedsFor(slots, opts.seeds || existing?.randomizer?.seeds, !!opts.sharedSeed),
       sharedSeed: !!opts.sharedSeed,
@@ -553,6 +556,24 @@ async function buildInto(opts, onLog, onProgress, bridge) {
         ctrSha1 = await hashFile(romOut);
         ctrBuilt.set(seed, { rom: romOut, log: logOut, data: dataOut, sha1: ctrSha1, player: player.name });
       }
+    } else if (manifest.randomizer.enabled && manifest.randomizer.own) {
+      const seed = String(manifest.randomizer.seeds[slot] || '');
+      if (!/^-?\d{1,19}$/.test(seed)) throw httpError(400, `Invalid seed for ${player.name}`, 'badSeed', { name: player.name });
+      onLog(logLine('randomize', `Randomizing the ROM for ${player.name} (seed ${seed}) …`, { name: player.name, seed }));
+      step({ phase: 'randomize' });
+      const t = Date.now();
+      // (not into an existing file: it may be a hard link to the library's game)
+      rmSync(romOut, { force: true });
+      let res;
+      try {
+        res = randomizeOwn(patched.path, romOut, seed, { kind: manifest.randomizer.own });
+      } catch (e) {
+        rmSync(romOut, { force: true });
+        throw httpError(409, `This game can’t be randomized: ${e.message}`, 'ownRandoFailed', { error: e.message });
+      }
+      writeFileSync(logOut, ownLog(player.name, seed, res));
+      rmSync(dataOut, { force: true });
+      onLog(logLine('randomized', `Done in ${((Date.now() - t) / 1000).toFixed(1)} s`, { s: ((Date.now() - t) / 1000).toFixed(1) }));
     } else if (manifest.randomizer.enabled) {
       const seed = String(manifest.randomizer.seeds[slot] || '');
       if (!/^-?\d{1,19}$/.test(seed)) throw httpError(400, `Invalid seed for ${player.name}`, 'badSeed', { name: player.name });
@@ -603,7 +624,7 @@ async function buildInto(opts, onLog, onProgress, bridge) {
     manifest.outputs[slot] = {
       rom: basename(romOut),
       log: manifest.randomizer.enabled ? basename(logOut) : null,
-      data: manifest.randomizer.enabled ? basename(dataOut) : null,
+      data: manifest.randomizer.enabled && !manifest.randomizer.own ? basename(dataOut) : null,
       sha1,
       builtAt: new Date().toISOString(),
       expectedSha1: opts.expectedOutputs?.[slot]?.sha1 || null,

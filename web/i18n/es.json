@@ -4726,5 +4726,7 @@
   "feed.clockOffSolo": "Reloj del juego de vuelta a la hora del ordenador",
   "feed.clockSolo": "Reloj del juego: {offset}",
   "linkplay.restartedMine": "Tu juego se ha reiniciado desde tu último guardado en el juego para que tu compañero te vea en la Sala Unión. Elige «Continuar» y vuelve allí. Guarda en tu juego antes del próximo link y no perderás nada.",
-  "linkplay.restartedOther": "El juego de {name} se ha reiniciado desde su último guardado para el link: dale un momento para volver a la Sala Unión."
+  "linkplay.restartedOther": "El juego de {name} se ha reiniciado desde su último guardado para el link: dale un momento para volver a la Sala Unión.",
+  "new.ownStartersInfo": "En este juego solo se aleatorizan los iniciales: cada jugador recibe tres Pokémon elegidos entre todos los del hack, de la Gen 1 a la 9. El resto del juego no cambia.",
+  "new.ownStartersOk": "{n} Pokémon entre los que elegir los iniciales · en este juego solo se aleatorizan los iniciales"
 }

@@ -4726,5 +4726,7 @@
   "feed.clockOffSolo": "Horloge du jeu remise à l’heure de l’ordinateur",
   "feed.clockSolo": "Horloge du jeu : {offset}",
   "linkplay.restartedMine": "Ton jeu a redémarré depuis ta dernière sauvegarde en jeu, pour que ton partenaire te voie au Club Union. Choisis « Continuer » et retournes-y. Sauvegarde dans ton jeu avant le prochain link – ainsi rien n’est perdu.",
-  "linkplay.restartedOther": "Le jeu de {name} a redémarré depuis sa dernière sauvegarde pour le link – laisse-lui un moment pour revenir au Club Union."
+  "linkplay.restartedOther": "Le jeu de {name} a redémarré depuis sa dernière sauvegarde pour le link – laisse-lui un moment pour revenir au Club Union.",
+  "new.ownStartersInfo": "Seuls les starters sont randomisés dans ce jeu : chaque joueur reçoit trois Pokémon tirés parmi tous ceux du hack – de la Gen 1 à la Gen 9. Le reste du jeu reste inchangé.",
+  "new.ownStartersOk": "{n} Pokémon parmi lesquels tirer les starters · seuls les starters sont randomisés dans ce jeu"
 }

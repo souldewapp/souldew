@@ -702,6 +702,8 @@ function NewRun({ gameId, hackId, patchPick, romPick, friendPick, from, mode: se
   // (a hack the catalog says the randomizer can't handle – also an already-patched ROM linked to it in the library)
   const hackNoUpr = hack?.uprCompatible === 'no';
   const canRandomize = inspect && !inspect.info?.unsupported && !hackNoUpr;
+  // a game UPR ZX can't load but souldew randomizes itself – its starters only (server/lib/ownrando.mjs)
+  const own = canRandomize && inspect.info?.own === 'starters' ? 'starters' : null;
   const ctr = inspect?.patched?.system === '3ds';
   // the other title of the game's pair (HeartGold → SoulSilver): partners may play it in any run without a ROM hack –
   // randomized, they get the same settings in a world of their own
@@ -722,6 +724,13 @@ function NewRun({ gameId, hackId, patchPick, romPick, friendPick, from, mode: se
     if (f) setNames((n) => ({ ...n, [s]: f.name.slice(0, 20) }));
   };
   const seedSlots = solo || seedMode === 'shared' ? ['p1'] : slots;
+  const seedsBlock = html`<details class="group"><summary>${solo ? t('new.seed', 'Seed') : t('new.seeds', 'Seeds')}</summary><div class="stack" style="padding:4px 14px 12px">
+    ${seedSlots.map((s) => html`<div class="row nowrap" key=${s}>
+      <span class="small muted ellipsis" style="width:90px">${solo ? t('new.seed', 'Seed') : seedMode === 'shared' ? (count > 2 ? t('new.everyone', 'Everyone') : t('new.both', 'Both'))
+        : names[s].trim() || s.toUpperCase()}</span>
+      <input type="text" class="mono grow" value=${seeds[s]} onInput=${(e) => setSeeds({ ...seeds, [s]: e.target.value.replace(/[^\d-]/g, '') })} />
+      <button class="btn small ghost" onClick=${() => setSeeds({ ...seeds, [s]: randomSeed() })}>${t('new.reroll', 'Reroll')}</button></div>`)}
+  </div></details>`;
   // a randomized 3DS game is rebuilt per world: how many games this computer builds, and their size
   const ctrGames = ctr && randomize && canRandomize ? (solo || buildFor !== 'all' ? 1 : seedMode === 'shared' ? 1 : count) : 0;
   const ctrGb = inspect?.patched?.outputSize ? (inspect.patched.outputSize / 1024 ** 3).toFixed(1) : null;
@@ -830,6 +839,7 @@ function NewRun({ gameId, hackId, patchPick, romPick, friendPick, from, mode: se
       <p class="small muted">${!inspect ? t('new.checking', 'Checking the game …')
         : inspect.failed ? t('new.checkFailed', 'This combination of game and ROM hack doesn’t work – see the message above.')
         // (a hack with a randomizer of its own – Pokémon Quetzal: its new-game options)
+        : own ? t('new.ownStartersOk', '{n} Pokémon to pick the starters from · only the starters are randomized in this game', { n: inspect.info.pokemonCount })
         : hackNoUpr && hack?.ownRandomizer ? t('new.ownRandomizer', 'souldew can’t randomize {hack} – but the hack has a randomizer of its own: switch it on in the game’s options when you start a new game.', { hack: hack.name })
         : inspect.info?.missingTool === 'javaCrash' ? javaCrashText(solo ? t('new.javaCrashSolo', 'You can still play the Nuzlocke without the randomizer.') : t('new.javaCrashLink', 'You can still play a regular SoulLink.'))
         : inspect.info?.missingTool === 'java' ? (solo ? t('new.noJavaSolo', 'Java wasn’t found, so the randomizer can’t run. Install Java (e.g. Temurin 21 from adoptium.net) and restart the app – or play the Nuzlocke without the randomizer.')
@@ -859,19 +869,19 @@ function NewRun({ gameId, hackId, patchPick, romPick, friendPick, from, mode: se
         ${ctr && html`<p class="small muted">${ctrGb ? t('new.ctrNote', 'Nintendo 3DS: the randomizer rebuilds the whole game for each world – about {gb} GB and a few minutes per game.', { gb: ctrGb })
           : t('new.ctrNoteNoSize', 'Nintendo 3DS: the randomizer rebuilds the whole game for each world – a few GB and a few minutes per game.')}
           ${' '}${t('new.ctrUpdate', 'Playing in Azahar itself? Remove the game’s update there for this run – an installed update replaces parts of the randomized game.')}</p>`}
-        <div class="preset-list" role="radiogroup">
+        ${own ? html`<p class="small muted">${t('new.ownStartersInfo', 'Only the starters are randomized in this game: each player gets three Pokémon picked from all the Pokémon the hack has – Gen 1 to 9. The rest of the game stays as it is.')}</p>` : html`<div class="preset-list" role="radiogroup">
           ${rnd.presets.map((p) => html`<button class=${`preset ${presetId === p.id ? 'on' : ''}`} role="radio" aria-checked=${presetId === p.id} onClick=${() => pickPreset(p, false)}>
             <span class="radio"></span><span><b>${p.name}</b>${p.id === 'soullink' ? html` <span class="faint small">${t('new.recommended', 'recommended')}</span>` : ''}</span><span class="desc">${p.description}</span></button>`)}
           <${MyPresets} presets=${myPresets} setPresets=${setMyPresets} presetId=${presetId} basedOn=${basedOn} values=${values} groups=${rnd.groups} gen=${gen}
             onPick=${(p) => pickPreset(p, true)} />
-        </div>
+        </div>`}
         ${!solo && html`<div class="seg">
           <button class=${seedMode === 'separate' ? 'on' : ''} aria-pressed=${seedMode === 'separate'} onClick=${() => setSeedMode('separate')}>${t('new.ownWorld', 'Each player gets their own world')}</button>
           <button class=${seedMode === 'shared' ? 'on' : ''} aria-pressed=${seedMode === 'shared'} onClick=${() => setSeedMode('shared')}>${count > 2 ? t('new.sameWorldAll', 'Same world for everyone') : t('new.sameWorld', 'Same world for both')}</button>
         </div>
         <p class="small muted">${seedMode === 'shared' ? t('new.sameWorldHint', 'Everyone gets the very same randomized game – for fair races.')
           : t('new.ownWorldHint', 'Same settings for everyone, but each player’s randomized game is their own.')}</p>`}
-        <details class="group"><summary>${t('new.advanced', 'Advanced settings')}</summary>
+        ${own ? seedsBlock : html`<details class="group"><summary>${t('new.advanced', 'Advanced settings')}</summary>
           <div class="stack" style="padding:4px 0 6px">
             ${rnd.groups.filter((g) => g.fields.some((f) => f.type !== 'head' && forGen(f, gen))).map((g) => html`<details class="group">
               <summary>${g.title}${changedIn(g) > 0 && html`<span class="faint small">${t('new.changedCount', '{n} changed', { n: changedIn(g) })}</span>`}</summary><div class="group-body">
@@ -887,15 +897,9 @@ function NewRun({ gameId, hackId, patchPick, romPick, friendPick, from, mode: se
                   setPresetId('custom');
                 }} /><span>${label}</span></label>`)}
             </div></details>
-            <details class="group"><summary>${solo ? t('new.seed', 'Seed') : t('new.seeds', 'Seeds')}</summary><div class="stack" style="padding:4px 14px 12px">
-              ${seedSlots.map((s) => html`<div class="row nowrap" key=${s}>
-                <span class="small muted ellipsis" style="width:90px">${solo ? t('new.seed', 'Seed') : seedMode === 'shared' ? (count > 2 ? t('new.everyone', 'Everyone') : t('new.both', 'Both'))
-                  : names[s].trim() || s.toUpperCase()}</span>
-                <input type="text" class="mono grow" value=${seeds[s]} onInput=${(e) => setSeeds({ ...seeds, [s]: e.target.value.replace(/[^\d-]/g, '') })} />
-                <button class="btn small ghost" onClick=${() => setSeeds({ ...seeds, [s]: randomSeed() })}>${t('new.reroll', 'Reroll')}</button></div>`)}
-            </div></details>
+            ${seedsBlock}
           </div>
-        </details>
+        </details>`}
       </div>`}
     </section>
 
