@@ -38,3 +38,21 @@ test('Boundless Black 2 FR: the translated names (shortened to 9–10 letters, o
   // every real Pokémon (past the props of 650–709) is the same in both languages
   for (let i = 710; i < en.map.length; i++) assert.equal(fr.map[i], en.map[i], `species ${i}`);
 });
+
+test('Boundless Black 2: the places after the Unova ones (Johto, Kanto – ids past 255) are read from the zone headers', { skip: !fs.existsSync(ROM) }, async () => {
+  const { romLocations, gen5ZoneLocations } = await import('../shared/live/romloc.mjs');
+  const buf = fs.readFileSync(ROM);
+  const r = romLocations(new Uint8Array(buf.buffer, buf.byteOffset, buf.length), {});
+  assert.equal(r.names[256], 'Olivine City');
+  assert.equal(r.names[r.mapLoc[1024]], 'Olivine City'); // (the low byte alone is 0: no place)
+  assert.ok(r.mapLoc.filter((v) => v >= 256).length > 200);
+  assert.equal(r.names[117], 'Aspertia City');
+  assert.ok(r.mapLoc.includes(117), 'a zone of Aspertia City');
+  // the retail games' place index stays the low byte
+  const z = new Uint8Array(48 * 60);
+  z[0x1a] = 5; z[0x1b] = 0x04;
+  assert.equal(gen5ZoneLocations(z)[0], 5);
+  assert.equal(gen5ZoneLocations(z, true)[0], 5, 'flag bits above the 9th are not part of the place');
+  z[0x1b] = 0x01;
+  assert.equal(gen5ZoneLocations(z, true)[0], 0x105);
+});
