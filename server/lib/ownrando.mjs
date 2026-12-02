@@ -8,8 +8,12 @@
 // where UPR writes its starters (StarterOffsets1–3). The hack moved them 12 bytes on, so they're found by that pattern
 // and not by UPR's fixed offsets – which is also why UPR itself can't do it.
 //
-// Only the species in the script change. The three Poké Balls' pictures and the starters' cries (UPR patches those
-// too, from files whose layout the hack changed) stay the original ones.
+// The text of the choice – "The Grass-type Pokémon" and the name under it (story text a/0/0/3 file 169, entries 37, 36
+// and 35 for the first, second and third ball, as UPR has it) – is written new, in the game's language: its type and its
+// name. The text grew, so its archive is put at the end of the game file (server/lib/gen5edit.mjs).
+//
+// The three Poké Balls' pictures and the starters' cries (UPR patches those too, from files whose layout the hack
+// changed) stay the original ones.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -17,6 +21,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listNdsFiles, parseNarc, ndsFile } from '../../shared/nds.mjs';
 import { dsSpecies } from '../../shared/live/romspecies.mjs';
+import { decodeMessages, encodeMessages, buildNarc, relocateFile } from './gen5edit.mjs';
 
 export const OWN_STARTERS = 'starters';
 
@@ -103,6 +108,49 @@ export function pickStarters(choices, seed) {
   return out;
 }
 
+const TEXT_FILE = 169; // story text (a/0/0/3): the starters' choice
+const TYPE_NAMES = 398; // a/0/0/2: "Normal", "Fighting" … by type number
+const SPECIES_NAMES = 90; // a/0/0/2
+const ORIGINAL_TYPES = [11, 9, 10]; // Grass, Fire, Water – the types the three texts name now
+const plain = (cs) => cs.slice(0, cs.indexOf(0xffff) < 0 ? cs.length : cs.indexOf(0xffff));
+const find = (hay, needle) => {
+  for (let i = 0; i + needle.length <= hay.length; i++) if (needle.every((c, k) => hay[i + k] === c)) return i;
+  return -1;
+};
+
+/**
+ * Writes the three starters' type and name into the choice's text. `starters`: [{ id }] by ball. → true when the text was
+ * changed, false when it isn't built the way it is expected to be (nothing is touched then: the species are what counts).
+ */
+function writeStarterText(rom, starters) {
+  const files = listNdsFiles(rom);
+  const text = parseNarc(ndsFile(rom, 'a/0/0/3', files));
+  const sys = parseNarc(ndsFile(rom, 'a/0/0/2', files));
+  const personal = parseNarc(ndsFile(rom, 'a/0/1/6', files));
+  const msgs = decodeMessages(text[TEXT_FILE]);
+  const typeNames = decodeMessages(sys[TYPE_NAMES]).map(plain);
+  const speciesNames = decodeMessages(sys[SPECIES_NAMES]).map(plain);
+  const TAG = [0xf000, 0xbd02, 0x0000];
+  const NAME = [0xf000, 0x0101, 1, 1]; // the species name the script buffered (the original one)
+  const next = msgs.slice();
+  for (let k = 0; k < 3; k++) {
+    const at = 37 - k;
+    const old = msgs[at];
+    const oldType = typeNames[ORIGINAL_TYPES[k]];
+    const t = personal[starters[k].id]?.[6];
+    const newType = typeNames[t];
+    const name = speciesNames[starters[k].id];
+    const nameAt = find(old, NAME);
+    const typeAt = oldType ? find(old, oldType) : -1;
+    if (old.slice(0, 3).join() !== TAG.join() || nameAt < 0 || typeAt < 0 || !newType?.length || !name?.length) return false;
+    next[at] = [...old.slice(0, typeAt), ...newType, ...old.slice(typeAt + oldType.length, nameAt), ...name, ...old.slice(nameAt + NAME.length)];
+  }
+  const narc = ndsFile(rom, 'a/0/0/3', files);
+  const out = text.map((f, i) => (i === TEXT_FILE ? encodeMessages(next) : f));
+  relocateFile(rom, 'a/0/0/3', buildNarc(out, narc));
+  return true;
+}
+
 function open(path) {
   const buf = readFileSync(path);
   const rom = new Uint8Array(buf.buffer, buf.byteOffset, buf.length);
@@ -145,14 +193,23 @@ export function randomizeOwn(inPath, outPath, seed, { kind = OWN_STARTERS } = {}
       file[o + 1] = s.id >> 8;
     }
   });
+  // (the text last: its archive moves, the scripts above are read from where they were)
+  let text = false;
+  try {
+    text = writeStarterText(rom, starters);
+  } catch {
+    text = false;
+  }
   writeFileSync(outPath, buf);
-  return { starters, choices: choices.length };
+  return { starters, choices: choices.length, text };
 }
 
 /** The spoiler log of a run's game (written next to it like UPR's). */
 export function ownLog(name, seed, res) {
   const lines = [`souldew randomizer – ${name} (seed ${seed})`, '', `Starters (picked from ${res.choices} Pokémon):`];
   res.starters.forEach((s, k) => lines.push(`  Ball ${k + 1} (was ${['Snivy', 'Tepig', 'Oshawott'][k]}): ${s.name}`));
-  lines.push('', 'Only the starters are randomized in this game: the Poké Balls’ pictures and the cries stay the original ones.', '');
+  lines.push('', res.text
+    ? 'Only the starters are randomized in this game. The choice’s text names the new Pokémon; the Poké Balls’ pictures and the cries stay the original ones.'
+    : 'Only the starters are randomized in this game. The choice’s text, the Poké Balls’ pictures and the cries stay the original ones.', '');
   return lines.join('\n');
 }
