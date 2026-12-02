@@ -379,7 +379,7 @@ export function dsCaps(rom, opts = {}) {
   let trp;
   let texts;
   let gen;
-  if (/^IR[ABDE]$/.test(code)) {
+  if (/^(IR[ABDE]|IMW)$/.test(code)) {
     gen = 5;
     const b2 = /^IR[DE]$/.test(code);
     trd = ndsFile(rom, b2 ? 'a/0/9/1' : 'a/0/9/2', files);

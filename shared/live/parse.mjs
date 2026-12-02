@@ -138,6 +138,13 @@ export class LiveTables {
    */
   withSpecies(sp, own = null) {
     if (!sp?.map) return this;
+    // a Gen 5 ROM hack with more Pokémon than the retail 649 (romspecies.mjs dsSpecies): only the species number changes
+    if (sp.engine === 'ds') {
+      const t = Object.create(this);
+      t.dsMap = sp.map;
+      t.dsUnknown = sp.unknown || null;
+      return t;
+    }
     const t = Object.create(this);
     t.idx3 = sp.map;
     t.fake3 = sp.unknown && Object.keys(sp.unknown).length ? sp.unknown : null;
@@ -924,8 +931,13 @@ function battleStatsOk(d, isEgg) {
 function pkMon(raw, gen, T) {
   const { data: d, checksumOk } = decryptPK4(raw);
   if (!checksumOk) return null;
-  const species = u16le(d, 0x08);
-  if (!species || species > 649) return null;
+  let species = u16le(d, 0x08);
+  if (gen === 5 && T?.dsMap) {
+    // the hack's own numbering (past 649 not the National Dex): its name table says which Pokémon it is
+    const id = species < T.dsMap.length ? T.dsMap[species] : 0;
+    if (!species || (!id && !T.dsUnknown?.[species])) return null;
+    species = id || FAKEMON + species;
+  } else if (!species || species > 649) return null;
   if (raw.length > 136 && !battleStatsOk(d, !!(u32le(d, 0x38) & 0x40000000))) return null;
   const pid = u32le(d, 0);
   const tid = u16le(d, 0x0c);

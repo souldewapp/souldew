@@ -71,6 +71,9 @@ export function profileOf(manifest) {
 }
 
 export function genOfRun(manifest, runData) {
+  // (a Gen 5 ROM hack has no catalog game id of its own – its CRC isn't Black 2's: the game code tells: IRBO … IREO, or a
+  // hack's own like Boundless Black 2's IMWE – else a DS game is read as Gen 4 and its places get HeartGold's names)
+  if (manifest?.game?.system === 'nds' && /^(IR[ABDE]|IMW)/i.test(String(manifest.game.code || ''))) return 5;
   return runData?.gen || { gb: 1, gbc: 2, gba: 3, nds: 4, '3ds': 6 }[manifest?.game?.system] || 4;
 }
 

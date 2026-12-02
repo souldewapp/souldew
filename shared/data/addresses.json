@@ -2806,6 +2806,62 @@
    "verified": "community only; no decomp/symbols for Gen 5"
   },
   {
+   "id": "black2_boundless_us",
+   "name": "Pokémon Boundless Black 2 (ROM hack, English)",
+   "gen": 5,
+   "platform": "nds",
+   "language": "en",
+   "hack": "boundless-black-2",
+   "match": {
+    "headerCopyAddr": "0x027FFE00",
+    "headerCopyMainRamOffset": "0x3FFE00",
+    "titleOffset": "0x00",
+    "gameCodeOffset": "0x0C",
+    "gameCode": "IMWE",
+    "title": "POKEMON B2",
+    "titleNote": "v1.0.8 header: title POKEMON B2, code IMWE, CRC32 52C01A46. Own game code, so findEntry matches on it alone."
+   },
+   "memory": {
+    "region": "Main RAM",
+    "base": "0x02000000",
+    "size": "0x400000",
+    "note": "Offset into a 4 MiB main-RAM dump = addr - 0x02000000. Pointers read from RAM are absolute (0x02xxxxxx); mask with 0x3FFFFF for an offset."
+   },
+   "structSize": 220,
+   "maxParty": 6,
+   "otNamesAddr": null,
+   "nicknamesAddr": null,
+   "namesInline": {
+    "nickname": "struct+0x48 (11 u16, 0xFFFF-terminated)",
+    "otName": "struct+0x68 (8 u16)"
+   },
+   "charset": "UTF-16LE (0xFFFF terminator)",
+   "speciesTable": "the ROM's own species-name table (a/0/0/2 file 90): numbers above 649 are not National Dex order – see shared/live/romspecies.mjs dsSpeciesNames",
+   "fallback": "scan main RAM for PartyCore {u32 capacity=6; u32 count 1..6; mons[6]} and validate PK checksums (see live_ram.md)",
+   "partyPtrAddr": "0x02000024",
+   "partyMonsOffsetFromPtr": "0x19728",
+   "partyCountOffsetFromPtr": "0x19724",
+   "partyAddrSource": "copied from black2_us (Boundless Black 2 is built on it); NOT yet checked in the running hack – the ARM9 is 117 KB bigger, the party scan above is the fallback",
+   "inBattle": {
+    "addr": "0x021B5138",
+    "type": "u16",
+    "inBattleValues": [
+     "0x2100",
+     "0x2101"
+    ],
+    "notInBattleValues": [
+     "0x2800"
+    ],
+    "source": "copied from black2_us, not checked in the hack",
+    "othersNotInBattle": true
+   },
+   "liveBattleParty": {
+    "monsOffsetFromPtr": "0x53610",
+    "source": "copied from black2_us, not checked in the hack"
+   },
+   "verified": "unverified in the running hack"
+  },
+  {
    "id": "white2_us",
    "name": "Pokémon White 2 (USA/Europe)",
    "gen": 5,

@@ -692,7 +692,7 @@ const GEN5 = {
 function gen5Family(code) {
   const c = String(code || '').slice(0, 3).toUpperCase();
   if (c === 'IRB' || c === 'IRA') return 'bw';
-  if (c === 'IRE' || c === 'IRD') return 'b2w2';
+  if (c === 'IRE' || c === 'IRD' || c === 'IMW') return 'b2w2'; // (IMW: Boundless Black 2)
   return null;
 }
 

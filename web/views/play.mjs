@@ -1174,8 +1174,8 @@ export function GameSession({ session, mode }) {
           }
           // A GBA ROM hack on an expanded engine (romspecies.mjs) keeps neither the species numbers nor the RAM layout
           // of the game it was built from: reading it with that game's addresses would show made-up Pokémon. Say so.
-          const sp = entry.gen === 3 ? romSpeciesNow() : null;
-          if (entry.gen <= 3 && !romDataReady()) {
+          const sp = entry.gen === 3 || entry.gen === 5 ? romSpeciesNow() : null;
+          if ((entry.gen <= 3 || (entry.gen === 5 && entry.hack)) && !romDataReady()) {
             // (GB and GBA games are read once the ROM's own data is known – a moment after the start: a hack may keep
             // its variables elsewhere or other Pokémon in the slots)
           } else if (entry.gen === 3 && romOwnNow()?.failed && !romOwnNow()?.vanilla) {
@@ -2371,7 +2371,7 @@ export function ExternalFeed() {
       if (readState.current.game !== entry.id) readState.current = { game: entry.id };
       // GBA: the ROM's own species table – a hack's other Pokémon; an expanded engine isn't read at all (see the loop above)
       let sp = null;
-      if (entry.gen === 3 && externalRun.rom) {
+      if ((entry.gen === 3 || (entry.gen === 5 && entry.hack)) && externalRun.rom) {
         await loadRomLocations(externalRun.rom);
         sp = romSpeciesNow();
         if (sp?.engine === 'expanded' || romMaps3Now()?.moved) return;

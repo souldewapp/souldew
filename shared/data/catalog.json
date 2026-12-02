@@ -2426,6 +2426,43 @@
    ]
   },
   {
+   "id": "boundless-black-2",
+   "name": "Pokémon Boundless Black 2",
+   "author": "Unknown",
+   "baseGameId": "pokemon-black-2",
+   "baseCrc32": "D4427FD1",
+   "system": "nds",
+   "patchFormat": null,
+   "latestVersion": "1.0.8",
+   "descriptionEn": "A Black 2 hack with Pokémon from every generation up to Gen 9 (1,000+ species) and Johto and Kanto places added to the map.",
+   "descriptionDe": "Ein Schwarz-2-Hack mit Pokémon aus allen Generationen bis Gen 9 (über 1.000 Arten) und zusätzlichen Orten aus Johto und Kanto.",
+   "features": [
+    "Gens 1–9",
+    "Johto and Kanto places"
+   ],
+   "difficulty": "casual",
+   "nuzlockeFriendly": true,
+   "uprCompatible": "unknown",
+   "uprNote": "Not tested (1,547 personal entries: a larger table than UPR ZX expects).",
+   "color": "#3B4A5C",
+   "notes": "Pre-patched v1.0.8 ROM (512 MB, CRC32 52C01A46; the French translation B9B17A40 has the same header) with its own game code IMWE and title 'POKEMON B2'. Species past #649 are in the hack's own order: souldew reads them by name from the ROM (romspecies.mjs dsSpecies). RAM addresses are Black 2's, not yet checked in the running hack.",
+   "uncertain": true,
+   "uncertainFields": [
+    "author",
+    "patchFormat",
+    "difficulty",
+    "features",
+    "descriptionEn",
+    "descriptionDe"
+   ],
+   "romCrc32": [
+    "52C01A46",
+    "B9B17A40"
+   ],
+   "romTitle": "POKEMON B2",
+   "romCode": "IMWE"
+  },
+  {
    "id": "volt-white-2-redux",
    "name": "Pokémon Volt White 2 Redux",
    "author": "Drayano",

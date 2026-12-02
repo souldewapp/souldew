@@ -11,6 +11,8 @@
 
 import { hasMega, megaXY } from '../forms.mjs';
 import { byteTable } from './charmap.mjs';
+import { ndsHeader, listNdsFiles, parseNarc, ndsFile } from '../nds.mjs';
+import { gen5Messages } from './romloc.mjs';
 
 /** Gen 3 text → string (null when a byte isn't a character of the table). */
 function decode(rom, o, n, table) {
@@ -216,6 +218,7 @@ export function gen3SpeciesMap(names, vanilla, dexNames, otherNames = []) {
  */
 export function romSpecies(rom, opts = {}) {
   try {
+    if (rom && rom.length >= 0x200 && !(rom[0xb2] === 0x96 && rom[3] === 0xea)) return dsSpecies(rom, opts);
     if (!rom || rom.length < 0x200 || rom[0xb2] !== 0x96 || rom[3] !== 0xea) return null;
     const t = gen3SpeciesNames(rom, opts.gen3Charset);
     if (!t) return null;
@@ -489,4 +492,62 @@ export function gen3MoveMap(names, lists = []) {
     if (id && id !== i) moved++;
   }
   return { map, changed, moved };
+}
+
+// ---------------------------------------------------------------- DS (Gen 5 ROM hacks with more Pokémon)
+
+// The retail Gen 5 games number their species like the National Dex (1–649) and keep the names in a/0/0/2 file 90
+// (Black/White: 70). A hack that added later generations (Boundless Black 2: 1,086 names, Gen 6–9 from about #710 on,
+// in its own order) puts the new Pokémon behind the retail ones: the struct's species is an index into that table.
+const DS_NAME_FILE = { IRB: 70, IRA: 70, IRE: 90, IRD: 90, IMW: 90 };
+
+/**
+ * A Gen 5 DS ROM's species → National Dex number, read from the ROM's name table: { gen: 5, engine: 'ds', count,
+ * changed, map, unknown, source } – only for a ROM with more species than the retail 649 (anything else keeps the
+ * National numbers the struct stores: null). Never throws.
+ */
+export function dsSpecies(rom, opts = {}) {
+  try {
+    const h = ndsHeader(rom);
+    const code = h.code.slice(0, 3);
+    const file = DS_NAME_FILE[code];
+    if (!file) return null;
+    const files = listNdsFiles(rom);
+    const msgNarc = ndsFile(rom, 'a/0/0/2', files);
+    const msg = msgNarc ? parseNarc(msgNarc)[file] : null;
+    if (!msg) return null;
+    const names = gen5Messages(msg);
+    while (names.length && !names[names.length - 1]) names.pop();
+    if (names.length <= 660) return null; // (the retail games: 649 species + a few extra entries)
+    const vanilla = Array.from({ length: 650 }, (_, i) => i);
+    const m = gen3SpeciesMap(['', ...names.slice(1)], vanilla, opts.dexNames || [], opts.dexNamesOther || []);
+    // the retail 1–649 keep their number whatever the name's glyphs (the ROM's Nidoran ♀/♂ are circled digits)
+    for (let i = 1; i <= 649; i++) {
+      m.map[i] = i;
+      delete m.unknown[i];
+    }
+    // A translation shortens the names to the game's field (French: "Cupcanail", "Frissonil", "Bamboisel", "M.Glaquete") or
+    // spells one its own way ("Blindépik"): an entry left over is matched to the one Pokémon no other entry has, whose
+    // name it nearly is – the same first letter, and clearly closer to it than to any other free one.
+    const used = new Set(m.map.filter(Boolean));
+    const free = [];
+    for (const list of [opts.dexNames, ...(opts.dexNamesOther || [])]) (list || []).forEach((n, id) => { if (n && id && !used.has(id)) free.push([id, nameKey(n)]); });
+    for (const i of Object.keys(m.unknown).map(Number)) {
+      const key = nameKey(m.unknown[i]);
+      if (i < 710 || key.length < 6) continue;
+      const near = new Map();
+      for (const [id, k] of free) if (k[0] === key[0]) near.set(id, Math.min(near.get(id) ?? 99, distance(key, k)));
+      const best = [...near.entries()].sort((x, y) => x[1] - y[1]);
+      if (best.length && best[0][1] <= 3 && (best.length === 1 || best[1][1] - best[0][1] >= 2)) {
+        m.map[i] = best[0][0];
+        delete m.unknown[i];
+        used.add(best[0][0]);
+        m.changed++;
+      }
+    }
+    // (entries 650–709 are the retail games' test and prop leftovers: "Egg", "Bad Egg", "UFO", "Prop U1" … – not Pokémon)
+    return { gen: 5, engine: 'ds', count: names.length - 1, changed: m.changed, map: m.map, unknown: m.unknown, source: { msg: `a/0/0/2#${file}` } };
+  } catch {
+    return null;
+  }
 }

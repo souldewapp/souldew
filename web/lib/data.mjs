@@ -415,5 +415,7 @@ export class RunData {
 
 export function genFromSystem(game) {
   if (!game) return null;
+  // a Gen 5 ROM hack has no catalog game of its own to give the generation (its CRC isn't Black 2's): its game code does
+  if (game.system === 'nds' && /^(IR[ABDE]|IMW)/i.test(String(game.code || ''))) return 5;
   return { gb: 1, gbc: 2, gba: 3, nds: 4 }[game.system] || (game.system === '3ds' ? game.generation || 6 : null);
 }

@@ -366,7 +366,7 @@ const BW_READ = 0x32; // the header and the zone id after it
 /** 'bw' | 'b2w2' when the ROM's data lets the place be read (Black/White: with its zone headers), else null. */
 const gen5Family = (rom) => {
   const c = String(rom?.code || '').slice(0, 3).toUpperCase();
-  const fam = rom?.family || (c === 'IRB' || c === 'IRA' ? 'bw' : c === 'IRE' || c === 'IRD' ? 'b2w2' : null);
+  const fam = rom?.family || (c === 'IRB' || c === 'IRA' ? 'bw' : c === 'IRE' || c === 'IRD' || c === 'IMW' ? 'b2w2' : null);
   return (fam === 'bw' && rom.zoneHeaders) || fam === 'b2w2' ? fam : null;
 };
 
