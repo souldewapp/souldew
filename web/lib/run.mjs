@@ -1107,7 +1107,12 @@ export function revive(doc, area, manifest) {
   const back = manifest ? unlinkWrites(modeStateOf(doc, manifest), area) : {};
   if (back.refused) return back;
   const { relink: _l, deadT: _t, ...rest } = p; // eslint-disable-line no-unused-vars
-  doc.batch({ ...back, [`pair:${area}`]: { ...rest, state: 'alive', diedAt: null, cause: '' } });
+  // (the Pokémon may still be at 0 HP in the team – fainted, not healed yet: live tracking would mark it dead again at
+  // the next read and Revive would seem to do nothing. `downHeld`: per player, a 0 HP reading of it doesn't count until
+  // it has had HP again – applySnapshot clears it then)
+  const downHeld = Object.fromEntries((manifest ? slotsOf(manifest) : ALL_SLOTS).map((s) => [s, true]));
+  const held = Object.fromEntries((manifest ? slotsOf(manifest) : ALL_SLOTS).filter((s) => doc.get(`${HELD_PREFIX}${s}:${area}`, null)).map((s) => [`${HELD_PREFIX}${s}:${area}`, null]));
+  doc.batch({ ...back, ...held, [`pair:${area}`]: { ...rest, state: 'alive', diedAt: null, cause: '', downHeld } });
   undoneDeath(doc, { area }, manifest);
   return {};
 }
@@ -1910,7 +1915,15 @@ export function applySnapshot(doc, manifest, gen, slot, snap, { auto = true, rd 
         const { form: _old, ...rest } = k.enc; // eslint-disable-line no-unused-vars
         writes[`enc:${k.area}:${slot}`] = { ...(formChanged ? rest : k.enc), ...patch, ...(formChanged && m.form ? { form: m.form } : {}) };
       }
-      if (m.inParty && m.hp === 0 && m.maxHp > 0 && pairState(doc, k.area).state !== 'dead' && counts(m)) {
+      // revived while still at 0 HP (revive → downHeld): that reading doesn't count; once it has HP again it counts
+      const pairNow = doc.get(`pair:${k.area}`, null);
+      const spared = !!pairNow?.downHeld?.[slot];
+      if (spared && m.hp > 0) {
+        const { [slot]: _me, ...others } = pairNow.downHeld; // eslint-disable-line no-unused-vars
+        const { downHeld: _d, ...pairRest } = pairNow; // eslint-disable-line no-unused-vars
+        writes[`pair:${k.area}`] = Object.keys(others).length ? { ...pairRest, downHeld: others } : pairRest;
+      }
+      if (m.inParty && m.hp === 0 && m.maxHp > 0 && !spared && pairState(doc, k.area).state !== 'dead' && counts(m)) {
         if (autoDeath) autoDead(k.area, m);
         else if (!held?.has(m.key)) alerts.push({ type: 'fainted', area: k.area, mon: m });
       }
