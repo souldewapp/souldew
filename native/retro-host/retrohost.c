@@ -15,7 +15,8 @@
 // 'written' {addr, len, ok} | 'patched' {addr, len, ok} | 'ffrate' {k} | 'audioRate' {sampleRate}), RAM, SRAM, WATCHED, DEPTH; it takes
 // INPUT, SPEED, SAVE, LOAD, QUIT, RESET, WRITE, FLUSH, SRAM, RESYNC, STEP, WATCH, DEPTH, PATCH.
 // --patch ADDR:HEX (and PATCH): a few bytes of the game's code in the core's copy of the cartridge ROM – the hard level
-// cap (shared/live/hardcap.mjs); --patch is written after the game loaded, before its first frame.
+// cap (shared/live/hardcap.mjs); --patch is written after the game loaded, before its first frame. mGBA: prefer
+// souldew_rom_patch (GBAPatch / copy-on-write) so a later CMD_PATCH still hits the buffer the CPU executes.
 // Builds on macOS, Linux and Windows (../ctr-host/compat.h); scripts/build-native.mjs builds it.
 #include "libretro.h"
 
@@ -301,29 +302,84 @@ static uint8_t *mem_at(uint32_t addr, uint32_t len) {
 }
 /**
  * The cartridge ROM at bus address `addr` in the core's copy of the game: a read-only descriptor of the memory map
- * (RETRO_MEMDESC_CONST), never RAM. mGBA reads its code from that buffer as it runs (no JIT, no cache), so a change
- * between two frames is what the next frame executes; a save state doesn't carry the ROM.
+ * (RETRO_MEMDESC_CONST), never RAM. A save state doesn't carry the ROM.
+ *
+ * mGBA maps the ROM pristine until the first write through its own patch path (idle-loop removal uses GBAPatch): that
+ * copy-on-write moves execution to a new buffer while the libretro memory map can still point at the old one – a later
+ * CMD_PATCH that only memcpy'd the map then reported ok while the CPU kept the freeze. Prefer the core's
+ * souldew_rom_patch (rawWrite8 + refreshed maps). Fallback: cart_rom, every remembered live pointer, every CONST match.
  */
-static uint8_t *rom_at(uint32_t addr, uint32_t len) {
-  if (!len) return NULL;
-  for (unsigned i = 0; i < memmap_n; i++) {
-    const struct retro_memory_descriptor *d = &memmap[i];
-    if (!(d->flags & RETRO_MEMDESC_CONST) || !d->ptr || !d->len || addr < d->start || (uint64_t)addr + len > (uint64_t)d->start + d->len) continue;
-    return (uint8_t *)d->ptr + d->offset + (addr - d->start);
-  }
-  return NULL;
-}
 #define MAX_PATCH 16
 #define PATCH_BYTES 8
 static struct { uint32_t addr, len; uint8_t b[PATCH_BYTES]; } boot_patch[MAX_PATCH];
 static int boot_patch_n;
-/** `len` (1–8) bytes into the cartridge ROM; false (nothing written) outside it. */
+/** Last bytes written at each address – re-applied after LOAD/RESET when the map may have moved. */
+static struct { uint32_t addr, len; uint8_t b[PATCH_BYTES]; } held_patch[MAX_PATCH];
+static int held_patch_n;
+/** Live ROM bytes a memcpy patch wrote: kept across memmap refreshes (fallback path). */
+static struct { uint32_t addr; uint8_t *p; } rom_live[MAX_PATCH * 4];
+static int rom_live_n;
+/** The buffer passed to load_game when need_fullpath is false (mGBA): a copy the core may leave behind after CoW. */
+static uint8_t *cart_rom;
+static size_t cart_rom_size;
+/** mGBA (souldew's libretro patch): writes the executed ROM via GBAPatch8 and refreshes SET_MEMORY_MAPS. */
+static bool (*core_rom_patch)(uint32_t addr, const void *bytes, uint32_t len);
+static void rom_live_add(uint32_t addr, uint8_t *p) {
+  if (!p || rom_live_n >= (int)(sizeof rom_live / sizeof rom_live[0])) return;
+  for (int i = 0; i < rom_live_n; i++) if (rom_live[i].addr == addr && rom_live[i].p == p) return;
+  rom_live[rom_live_n].addr = addr;
+  rom_live[rom_live_n].p = p;
+  rom_live_n++;
+}
+static void held_patch_set(uint32_t addr, const uint8_t *b, uint32_t len) {
+  for (int i = 0; i < held_patch_n; i++) {
+    if (held_patch[i].addr != addr) continue;
+    memcpy(held_patch[i].b, b, len);
+    held_patch[i].len = len;
+    return;
+  }
+  if (held_patch_n >= MAX_PATCH) return;
+  held_patch[held_patch_n].addr = addr;
+  held_patch[held_patch_n].len = len;
+  memcpy(held_patch[held_patch_n].b, b, len);
+  held_patch_n++;
+}
+/** `len` (1–8) bytes into the executed ROM; false when nothing was written. */
 static bool rom_patch(uint32_t addr, const uint8_t *b, uint32_t len) {
   if (!len || len > PATCH_BYTES) return false;
-  uint8_t *p = rom_at(addr, len);
-  if (!p) return false;
-  memcpy(p, b, len);
-  return true;
+  held_patch_set(addr, b, len);
+  if (core_rom_patch && core_rom_patch(addr, b, len)) {
+    rom_live_n = 0; // map pointers may have moved after CoW + _setupMaps
+    return true;
+  }
+  bool any = false;
+  if (cart_rom && addr >= 0x08000000) {
+    const uint32_t off = addr - 0x08000000;
+    if ((size_t)off + len <= cart_rom_size) {
+      memcpy(cart_rom + off, b, len);
+      rom_live_add(addr, cart_rom + off);
+      any = true;
+    }
+  }
+  for (int i = 0; i < rom_live_n; i++) {
+    if (rom_live[i].addr != addr || !rom_live[i].p) continue;
+    memcpy(rom_live[i].p, b, len);
+    any = true;
+  }
+  for (unsigned i = 0; i < memmap_n; i++) {
+    const struct retro_memory_descriptor *d = &memmap[i];
+    if (!d->ptr || !d->len || addr < d->start || (uint64_t)addr + len > (uint64_t)d->start + d->len) continue;
+    if (!(d->flags & RETRO_MEMDESC_CONST) && d->start < 0x08000000) continue;
+    uint8_t *p = (uint8_t *)d->ptr + d->offset + (addr - d->start);
+    memcpy(p, b, len);
+    rom_live_add(addr, p);
+    any = true;
+  }
+  return any;
+}
+/** After LOAD/RESET the core may have new maps: put the held hard-cap bytes back into the executed ROM. */
+static void rom_patch_reapply(void) {
+  for (int i = 0; i < held_patch_n; i++) rom_patch(held_patch[i].addr, held_patch[i].b, held_patch[i].len);
 }
 /** --patch ADDR:HEX (ADDR as strtoul reads it, HEX two digits per byte). */
 static void patch_add_arg(const char *v) {
@@ -504,6 +560,7 @@ int main(int argc, char **argv) {
   SYM(get_memory_size, "retro_get_memory_size");
   core.set_controller_port_device = (void *)dlsym(lib, "retro_set_controller_port_device");
   core_depth = (void *)dlsym(lib, "souldew_depth"); // (souldew's melonDS DS only: the 3D depth for Shared World)
+  core_rom_patch = (void *)dlsym(lib, "souldew_rom_patch"); // (souldew's mGBA: hard level cap into the executed ROM)
 
   core.set_environment(environment);
   core.set_video_refresh(video_refresh);
@@ -521,6 +578,8 @@ int main(int argc, char **argv) {
   if (sys.need_fullpath == false) { // the core wants the bytes (mGBA, SameBoy)
     rom_data = host_read_file(opt_rom, &info.size);
     if (!rom_data) host_die("game not readable: %s", opt_rom);
+    cart_rom = (uint8_t *)rom_data;
+    cart_rom_size = info.size;
     // A DS cartridge is a power of two in size; a trimmed or patched ROM (Renegade Platinum: 104,923,028 bytes) isn't.
     // melonDS rounds the size up and then reads past the end of the buffer – it crashes inside its fault handler and
     // hangs. Padded with 0xFF, as an unused cartridge area reads, the game starts.
@@ -533,6 +592,8 @@ int main(int argc, char **argv) {
       fprintf(stderr, "retrohost: ROM padded from %zu to %zu bytes\n", info.size, want);
       rom_data = b;
       info.size = want;
+      cart_rom = (uint8_t *)rom_data;
+      cart_rom_size = info.size;
     }
     info.data = rom_data;
   }
@@ -697,7 +758,12 @@ int main(int argc, char **argv) {
       }
     }
     if (quit) break;
-    if (memmap_dirty) memmap_dirty = 0, ram_locate(&rs, locate, NULL);
+    if (memmap_dirty) {
+      memmap_dirty = 0;
+      ram_locate(&rs, locate, NULL);
+      if (held_patch_n) rom_patch_reapply(); // hard cap: maps may have moved (LOAD/RESET); keep the held bytes in the executed ROM
+      memmap_dirty = 0; // souldew_rom_patch may SET_MEMORY_MAPS on first CoW; descriptors are already current
+    }
     double t = host_now();
     if (speed <= 0.0f) { // paused: the RAM and the save stay current (cheats, a save state's check)
       if (wrote || cadence_every(&cad.last_ram, 0.1, t)) cad.last_ram = t, send_ram();

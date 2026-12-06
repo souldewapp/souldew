@@ -133,7 +133,7 @@ export function hardCapWhy(why) {
     noCaps: t('cap.hardWhyNoCaps', 'no level cap is known for this game.'),
     noBadges: t('cap.hardWhyNoBadges', 'souldew can’t read the badges of this version.'),
     version: t('cap.hardWhyVersion', 'souldew hasn’t proven yet that it holds in this version of the game.'),
-    system: t('cap.hardWhySystem', 'only the English Ruby, Sapphire and Emerald can hold it so far.'),
+    system: t('cap.hardWhySystem', 'only the English Ruby, Sapphire, Emerald, FireRed and LeafGreen can hold it so far.'),
   }[why] || t('cap.hardWhyRom', 'it’s a ROM hack or a copy souldew doesn’t know – a hack can give levels in ways souldew can’t hold back.');
   return `${t('cap.hardOff', 'Hard cap not held in this game:')} ${which}`;
 }

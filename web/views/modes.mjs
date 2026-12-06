@@ -107,7 +107,7 @@ function howOf(id, n, { partner = '', bossOk = true } = {}) {
         : t('modes.bossDeathNo', 'Not available for this game: souldew can only reliably tell a boss battle in Red, Blue, Crystal, FireRed, LeafGreen and Emerald (English versions, no ROM hacks).')];
     case 'tightCaps': return [
       t('modes.tightCapsHow1', 'A cap of 20 becomes {cap} – everywhere souldew shows one. Switching this on switches level caps on.', { cap: 20 - TIGHT_CAPS }),
-      t('modes.tightCapsHow2', 'With the hard cap on, the game itself holds your Pokémon at the lower cap (Ruby, Sapphire and Emerald in the fast player).')];
+      t('modes.tightCapsHow2', 'With the hard cap on, the game itself holds your Pokémon at the lower cap (Ruby, Sapphire, Emerald, FireRed and LeafGreen in the fast player).')];
     case 'bomb': return [
       t('modes.bombHow1', 'After every battle it jumps to a random other Pokémon in the team – the board and the play view show who carries it.'),
       solo ? t('modes.bombHowSolo2', 'If the carrier faints, the bomb goes off: the run is over – or, with Lives on, it costs the lives you set.')

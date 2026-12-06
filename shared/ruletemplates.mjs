@@ -72,7 +72,7 @@ const validFor = (mode, key) => VALID[mode]?.[key] || VALID.both[key] || null;
 const LINK_KEYS = ['linkTrades', 'linkBattles', 'linkBattleDeaths', 'linkWagers', 'linkWagerCap'];
 const RAID_KEYS = ['raids', 'raidDeaths'];
 /** The games that hold the hard level cap (shared/live/hardcap.mjs HARDCAP_PROVEN – the originals, not hacks). */
-export const HARDCAP_GAMES = /^pokemon-(ruby|sapphire|emerald)(-[a-z]{2})?$/;
+export const HARDCAP_GAMES = /^pokemon-(ruby|sapphire|emerald|firered|leafgreen)(-[a-z]{2})?$/;
 
 /** "3.1.0" > "3.0.3"? (anything unreadable counts as not newer) */
 export function newerVersion(a, b) {

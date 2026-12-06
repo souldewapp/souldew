@@ -2,6 +2,13 @@
 
 `npm run release` takes the release notes from the section of the version being released.
 
+## 3.2.3
+
+- **Hard level cap:** English FireRed and LeafGreen in the fast player – battle EXP (Lucky Egg, Exp. Share), Rare Candy
+  and a linked second console all hold at the live gym/champion caps from the ROM's trainers (raises after each badge
+  included). With Ruby, Sapphire and Emerald that makes all five English Gen 3 titles. mGBA's runtime ROM patch now
+  writes the buffer the CPU executes (copy-on-write), so a raise after boot is no longer stuck at the freeze cap.
+
 ## 3.2.2
 
 - **X/Y and Omega Ruby/Alpha Sapphire: catches are counted again** (ticket #98, thanks to players on Discord). For some
