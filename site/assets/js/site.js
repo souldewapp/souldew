@@ -16,17 +16,7 @@
   };
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-  // ---------- nav background once the page moves ----------
-  const nav = $('[data-nav]');
-  const onNav = () => nav && nav.classList.toggle('scrolled', window.scrollY > 24);
-  onNav();
-  window.addEventListener('scroll', onNav, { passive: true });
-
-  // ---------- reveal: LCD scan line ----------
-  const revealIO = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
-  }, { rootMargin: '0px 0px -8% 0px' });
-  for (const el of $$('[data-reveal]')) revealIO.observe(el);
+  // the header (mega menu) and the reveal: common.js
 
   // ---------- feature index: one row open at a time ----------
   for (const list of $$('[data-findex]')) {
@@ -94,24 +84,6 @@
     replay.addEventListener('click', play);
   }
 
-  // ---------- statement: words light up as it scrolls through ----------
-  const statement = $('[data-words]');
-  if (statement && !reduced.matches) {
-    statement.innerHTML = statement.textContent.trim().split(/\s+/).map((w) => `<span class="w">${w}</span>`).join(' ');
-    const words = $$('.w', statement);
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      const r = statement.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const p = clamp((vh * 0.92 - r.top) / (vh * 0.62), 0, 1);
-      const lit = p * words.length;
-      words.forEach((w, i) => w.style.setProperty('--o', String(clamp(0.22 + (lit - i) * 0.78, 0.22, 1))));
-    };
-    update();
-    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-  }
-
   // ---------- pixel-art route behind the stream overlays (320×180, scaled up) ----------
   const route = $('[data-route]');
   if (route) paintRoute(route);
@@ -165,14 +137,6 @@
     for (const v of $$('[data-dl-version]')) v.textContent = `v${rel.version} · ${T.free}`;
   };
 
-  // the download menu in the nav: closes on Escape, on a click outside it and after a pick
-  const menu = $('[data-nav-dl]');
-  if (menu) {
-    const close = () => { menu.open = false; };
-    document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) close(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { close(); $('summary', menu).focus(); } });
-    for (const a of $$('a', menu)) a.addEventListener('click', close);
-  }
   const CACHE_KEY = 'souldew-release-v4'; // v4: with the Intel Mac DMG
   const load = async () => {
     try {
