@@ -1,0 +1,43 @@
+diff --git a/src/platform/libretro/libretro.c b/src/platform/libretro/libretro.c
+index a9b8a48..1d43608 100644
+--- a/src/platform/libretro/libretro.c
++++ b/src/platform/libretro/libretro.c
+@@ -1430,3 +1430,38 @@ static int32_t _readGyroZ(struct mRotationSource* source) {
+ 	UNUSED(source);
+ 	return gyroZ;
+ }
++
++/* souldew: write into the cartridge ROM the CPU executes. mGBA maps the ROM read-only until the first change
++ * (_pristineCow); a host memcpy into the libretro memory map then reports ok on the old buffer while idle-loop
++ * removal (and any other GBAPatch) has already moved execution to a copy. rawWrite8 goes through GBAPatch8 so the
++ * live buffer is updated; _setupMaps runs only when that first copy-on-write happens so the host's descriptors match.
++ * Same idea as link-host backend_mgba.c apply_patch. */
++#ifdef _WIN32
++__declspec(dllexport)
++#endif
++bool souldew_rom_patch(uint32_t address, const void* bytes, uint32_t length) {
++	const uint8_t* b = bytes;
++	uint32_t i;
++	if (!core || !b || !length || !core->rawWrite8) {
++		return false;
++	}
++#ifdef M_CORE_GBA
++	if (core->platform(core) != mPLATFORM_GBA) {
++		return false;
++	}
++	struct GBA* gba = core->board;
++	bool pristine = gba->isPristine;
++#endif
++	if (address < 0x08000000u || (uint64_t)address + length > 0x0e000000u) {
++		return false;
++	}
++	for (i = 0; i < length; ++i) {
++		core->rawWrite8(core, address + i, -1, b[i]);
++	}
++#ifdef M_CORE_GBA
++	if (pristine && !gba->isPristine) {
++		_setupMaps(core);
++	}
++#endif
++	return true;
++}

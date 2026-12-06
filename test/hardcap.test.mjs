@@ -122,7 +122,10 @@ test('only an unmodified Gen 3 original proven against a hostile player holds it
   assert.equal(hardCapRomWhy(run()), null, 'Emerald (USA, Europe)');
   assert.equal(hardCapRomWhy(run({ base: { crc: '1f1c08fb' } })), null);
   assert.equal(hardCapRomWhy(run({ base: { crc: 'F0815EE7' } })), null, 'Ruby (USA)');
+  assert.equal(hardCapRomWhy(run({ base: { crc: 'DD88761C' } })), null, 'FireRed (USA)');
+  assert.equal(hardCapRomWhy(run({ base: { crc: 'D69C96CC' } })), null, 'LeafGreen (USA)');
   assert.equal(hardCapRomWhy(run({ base: { crc: '1A81EEDF' } })), 'version', 'Feuerrote Edition: retail, not proven yet');
+  assert.equal(hardCapRomWhy(run({ base: { crc: '84EE4776' } })), 'version', 'FireRed Rev 1: retail, not proven yet');
   for (const crc of HARDCAP_PROVEN.keys()) assert.equal(hardCapRomWhy(run({ base: { crc } })), null, crc);
   assert.equal(hardCapRomWhy(run({ randomizer: { enabled: true } })), null, 'a randomized original');
   assert.equal(hardCapRomWhy(run({ patch: { name: 'Run & Bun' } })), 'rom');

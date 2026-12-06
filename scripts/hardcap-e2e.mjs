@@ -312,7 +312,11 @@ try {
     result.rareCandy = { cap: c, steps: [] };
     const press = async (k, f = 6, wait = 40) => { await get(`/press?keys=${k}&f=${f}`); await get(`/wait?f=${wait}`); };
     // START → BAG (second entry, no Pokédex yet) → the items pocket's first item → USE → the first Pokémon
-    const steps = flag('candy-steps') ? JSON.parse(opt('candy-steps')) : [['START', 30], ['DOWN', 20], ['A', 90], ['A', 30], ['A', 60], ['A', 120]];
+    // (FRLG: the level-up / "no effect" text needs longer waits after the last A than R/S/E)
+    const steps = flag('candy-steps') ? JSON.parse(opt('candy-steps'))
+      : code === 'BPRE' || code === 'BPGE'
+        ? [['START', 40], ['DOWN', 30], ['A', 100], ['A', 40], ['A', 80], ['A', 180], ['A', 180], ['A', 120]]
+        : [['START', 30], ['DOWN', 20], ['A', 90], ['A', 30], ['A', 60], ['A', 120]];
     await shot('rareCandy-0-start');
     for (const [i, [k, w]] of steps.entries()) {
       await press(k, 6, w);

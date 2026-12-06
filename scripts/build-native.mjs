@@ -161,7 +161,8 @@ function cmakeTarget() {
  * in already. melonDS: the depth of the 3D frame on screen for Shared World (native/melonds-patch); melonDS DS: the
  * function that hands it out, and the game clock setting in its synchronized clock (native/melonds-ds-patch); mGBA's
  * libretro core and SameBoy: the game clock setting (native/mgba-libretro-patch, native/sameboy-patch – the clock at
- * the computer's time plus an offset, server/lib/native.mjs clockOptions).
+ * the computer's time plus an offset, server/lib/native.mjs clockOptions); mGBA also exports souldew_rom_patch so the
+ * hard level cap writes the executed ROM after copy-on-write (idle-loop removal), not a stale memory-map mirror.
  */
 function applyPatches(src, dir) {
   const d = join(root, 'native', dir);

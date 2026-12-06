@@ -130,7 +130,7 @@ the game can't hold it.
 
 Not held (the rule shows the reason in the run strip): Gen 1/2 and DS games ('system'), the 3DS player and the browser
 player ('browser'), the souldew engine (beta) playing alone ('souldewEngine'), ROM hacks and unknown dumps ('rom'),
-retail dumps not proven yet ('version'),
+retail dumps not proven yet ('version' – FireRed/LeafGreen Rev 1 and non-English Gen 3 until their hostile test),
 German Ruby/Sapphire (souldew can't read their badges: 'noBadges'), a game without caps ('noCaps'). The Day Care is
 outside the rule: a Pokémon left there gains EXP per step and levels when it is taken back (no level check of these) –
 the level-cap warning (Strict: a rule break) still sees it. External emulators (Azahar, a player's own emulator) can't be
@@ -167,15 +167,19 @@ past the cap, evolves, the candy is used; link: seat 0 held, seat 1 levels in th
 | Emerald (USA, Europe) `1F1C08FB` | 15 → 15 | 14 → 15 | holder 15 → 15, lead 11 → 14 | 15, 3 left | held at 5 | 15 → 19, 19, 17; candy → 16 |
 | Ruby (USA) `F0815EE7` | 15 → 15 | 14 → 15 | holder 15 → 15, lead 11 → 14 | 15, 3 left | held at 5 | 15 → 18, 19, 17; candy → 16 |
 | Sapphire (USA) `554DEDC4` | 15 → 15 | 14 → 15 | holder 15 → 15, lead 11 → 14 | 15, 3 left | held at 5 | 15 → 18, 19, 17; candy → 16 |
+| FireRed (USA) `DD88761C` | 14 → 14 | 13 → 14 | holder 14 → 14, lead 10 → 13 | 14, 3 left | held at 6 | 14 → 18, 18, 16; candy → 15 |
+| LeafGreen (USA) `D69C96CC` | 14 → 14 | 13 → 14 | holder 14 → 14, lead 10 → 13 | 14, 3 left | held at 6 | 14 → 18, 18, 16; candy → 15 |
 
 `--switch-on` (Ruby, Sapphire): the game lets go while the rule is off, is armed when the host switches it on and holds
 all three battle scenarios at 15.
 
-FireRed and LeafGreen (US and German) and the German Ruby, Sapphire and Emerald have the same three sites (the finder
-finds them), but aren't proven yet: no battle state for the test (the rom-matrix plan for FireRed (USA) doesn't get out
-of the player's house in the fast player). To add a dump: a wild-battle state (`scripts/rom-matrix.mjs --live --native
---states`, a plan cut off after its "battle" check), the e2e with and without `--control`, `--free` with an overworld
-state (`--make-free`), the link e2e – then its CRC into `HARDCAP_PROVEN`.
+Caps come from live badges + `romCaps` (eight gym aces → champion after badge 8). A rival between gyms cannot push past
+the current badge-based cap (same hold). FireRed (USA) also proved a mid-session raise: with 0 badges the live cap is
+14; after the first badge flag the play view raises to 21 and the game holds there (`CMD_PATCH` into mGBA's executed ROM
+via `souldew_rom_patch`). FireRed/LeafGreen Rev 1 (`84EE4776`, `DAFFECEC`) and non-English Gen 3 dumps have the same
+three sites, but aren't proven yet (out of scope for English Gen 3). To add a dump: a wild-battle state, the e2e with
+and without `--control`, `--free` with an overworld state (`--make-free`), the link e2e – then its CRC into
+`HARDCAP_PROVEN`.
 
 ## Nintendo 3DS
 

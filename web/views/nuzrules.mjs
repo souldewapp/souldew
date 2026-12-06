@@ -26,7 +26,7 @@ const missedDupesHint = () => t('rules.missedDupesHint', 'Like a catch, once it�
 
 // the hard level cap (shared/rules.mjs hardCap) – one text for the SoulLink rules and the solo ones
 const hardCapLabel = () => t('rules.hardCap', 'Hard cap: no EXP at the cap');
-const hardCapHint = () => t('rules.hardCapHint', 'A Pokémon at the cap gains no EXP and Rare Candies do nothing until the next badge. Ruby, Sapphire and Emerald (English) in the fast player – randomized too, not ROM hacks.');
+const hardCapHint = () => t('rules.hardCapHint', 'A Pokémon at the cap gains no EXP and Rare Candies do nothing until the next badge. Ruby, Sapphire, Emerald, FireRed and LeafGreen (English) in the fast player – randomized too, not ROM hacks.');
 
 /**
  * Every rule once: `check` = on/off, `choice` = one of `options`. `section` groups them on the board; `honour`

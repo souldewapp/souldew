@@ -166,6 +166,8 @@ export const HARDCAP_PROVEN = new Map([
   ['1F1C08FB', 'Emerald (USA, Europe)'],
   ['F0815EE7', 'Ruby (USA)'],
   ['554DEDC4', 'Sapphire (USA)'],
+  ['DD88761C', 'FireRed (USA)'],
+  ['D69C96CC', 'LeafGreen (USA)'],
 ]);
 /** Why a run's game (its manifest) can't hold the hard cap: null – a proven Gen 3 original (HARDCAP_PROVEN); 'version' – a retail dump not proven yet; 'rom' – a hack or a ROM souldew doesn't know; 'system' – not Gen 3 GBA. */
 export function hardCapRomWhy(manifest) {
