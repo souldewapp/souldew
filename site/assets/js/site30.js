@@ -35,28 +35,7 @@
     io.observe(el);
   };
 
-  // ---------- nav ----------
-  const nav = $('[data-nav]');
-  const onNav = () => nav && nav.classList.toggle('scrolled', window.scrollY > 24);
-  onNav();
-  window.addEventListener('scroll', onNav, { passive: true });
-  const menu = $('[data-nav-dl]');
-  if (menu) {
-    const close = () => { menu.open = false; };
-    document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) close(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { close(); $('summary', menu).focus(); } });
-    for (const a of $$('a', menu)) a.addEventListener('click', close);
-  }
-
-  // ---------- reveal: staggered by order among siblings ----------
-  const revealIO = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
-  }, { rootMargin: '0px 0px -6% 0px' });
-  for (const el of $$('[data-reveal]')) {
-    const sibs = [...el.parentElement.children].filter((c) => c.hasAttribute('data-reveal'));
-    el.style.setProperty('--i', String(Math.min(sibs.indexOf(el), 6)));
-    revealIO.observe(el);
-  }
+  // the header (mega menu) and the reveal: common.js
 
   // ---------- hero: the heart pops between the two players; the handhelds drift with the scroll ----------
   const emote = $('[data-emote]');

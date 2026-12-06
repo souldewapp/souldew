@@ -4,7 +4,7 @@ The project page for GitHub Pages – static HTML, CSS and vanilla JS, no build 
 
 - **Home** (`index.html`, `de/index.html`): the souldew site as it was for 2.8 (“the link cable”, `assets/css/site.css`,
   `assets/js/site.js`) plus one short band near the top that leads to the 3.0 page (`.v3`, styles at the end of
-  `site.css`), a “3.0” link in the nav and the privacy / code-signing links in the footer and under the downloads.
+  `site.css`) and the privacy / code-signing links in the footer and under the downloads.
 - **souldew 3.0** (`3/index.html`, `de/3/index.html` – https://souldew.app/3/ and /de/3/): its own page, own styles and
   script (`assets/css/site30.css`, `assets/js/site30.js`). Two handhelds lit like the 3.0 film, turned inward and cut by the viewport
   around the headline; trade and battle as a built, animated sequence of souldew's interface; Shared World; a raid's
@@ -13,6 +13,20 @@ The project page for GitHub Pages – static HTML, CSS and vanilla JS, no build 
   the thank-you wall. The hero handhelds drift with a gentle parallax (off with reduced motion).
 
 Names on the page are neutral (Sam, Tim, Lena, Kim, Robin, Noor, Finn, Lou) – never a real person's.
+
+## The header and the reveal (every page)
+
+- **One header for all pages** (mega menu: Product, 3.0, Community, Help, language, Download; a full-screen menu on
+  phones). Its markup lives only in `scripts/site-header.mjs`: change it there and run `node scripts/site-header.mjs`,
+  which writes it into every page between the `sdh` markers. The block is identical on every page of a language – only
+  the language switch points at the page's other-language twin (from its hreflang alternates). Links are absolute (`/…`),
+  so preview the site through a local server at the folder's root, not from `file://`. `test/siteheader.test.mjs`
+  fails when a page differs, a link or section is missing or a new outside host appears.
+- `assets/css/common.css` and `assets/js/common.js` (on every page): the header (own values, so it sits pixel-identically
+  on site.css and site30.css pages – fixed, 64 px, opaque) and the reveal: `data-reveal` blocks fade up out of a soft
+  blur once they come into view, a short beat apart; big pictures skip the blur. Hidden only with `.js`; with reduced
+  motion nothing moves; if `common.js` hasn't run after 3 s, the head script shows everything (`rv-off`).
+- Thumbnails in the Product menu: `assets/img/nav/` (416 px crops of the hero pair and the screenshots).
 
 ## What's where
 
@@ -64,7 +78,7 @@ the sticker layers are separated by difference matting against two skins. The UI
 - Without JavaScript every download button links to `https://github.com/souldewapp/souldew/releases/latest`.
 - The page doesn't guess the visitor's system. Every download sits side by side in one fixed order – macOS (.dmg),
   Windows (.exe), Linux (AppImage), Linux (.deb) – as four tiles in the hero and as a menu behind the "Download"
-  button in the nav (a `<details>`, so it opens without JavaScript too). The download section keeps its three
+  button in the header (without JavaScript the button links to the download section). The download section keeps its three
   platform panels in the same order.
 - `site.js` asks `https://api.github.com/repos/souldewapp/souldew/releases/latest` (cached for 30 minutes in
   `sessionStorage`) and picks the assets by name: `souldew-<v>-arm64.dmg`, `souldew-<v>-x64.dmg` (Intel Mac), `souldew-<v>-win-x64-setup.exe`,
