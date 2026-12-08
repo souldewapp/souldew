@@ -5274,7 +5274,7 @@
   "set.uiScaleGame": "While a game fills the window, these keys stay its shortcuts: {list} (Settings › Controls).",
   "set.uiScaleHint": "How big souldew draws its menus, panels, the board and text on this computer – for big, sharp screens. The game itself isn’t scaled: it keeps filling the room it has, pixel-sharp. {bigger}, {smaller} and {reset} change it anywhere.",
   "set.usageCount": "Help with anonymous daily usage statistics",
-  "set.usageCountHint": "Off unless you switch it on. Once a day: “souldew was used today” with the version, the system, the week of first use and on how many recent days it ran – for the team’s statistics. To count those days, souldew keeps a small list of dates on this computer; switching off deletes it. No name, no game, no IP stored, no id that stays.",
+  "set.usageCountHint": "On unless you switch it off. Once a day: “souldew was used today” with the version, the system, the week of first use and on how many recent days it ran – for the team’s statistics. To count those days, souldew keeps a small list of dates on this computer; switching off deletes it. No name, no game, no IP stored, no id that stays.",
   "set.useEmu": "Play with",
   "set.versionUpdates": "Version & updates",
   "set.volumeElsewhere": "Game volume and mute are in the game’s sound menu (M mutes).",

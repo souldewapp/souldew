@@ -6,8 +6,8 @@ between players only tracker data travels, encrypted with the key from your invi
 
 souldew sends two things by itself, and both can be switched off: the anonymous **“playing now”** count (below) and the
 **update check** (see [Other connections](#other-connections)). On Windows the installer shows this before it installs
-anything – see [The Windows installer](#the-windows-installer). The **daily usage count** (below) is sent only if you
-switch it on yourself – it is off by default (consent, § 25(1) TDDDG).
+anything – see [The Windows installer](#the-windows-installer). The **daily usage count** (below) is on by default too
+and can be switched off.
 
 ## “Playing now”
 
@@ -77,13 +77,11 @@ The code: [`web/lib/presence.mjs`](../web/lib/presence.mjs) (when a game runs) a
 
 ## Daily usage count
 
-**Off unless you switch it on** (since 3.2 its own switch – Settings › Online › “Help with anonymous daily usage
-statistics”; off for earlier installs too, until 3.1 it ran under the “playing now” switch). Since 3.3 the app asks
-once (shared/usageask.mjs): after the welcome tour or the update, “Yes, count me in” / “No thanks”; closing it is no
-answer and it asks at most once more, a week later. Then
-once a day souldew counts that it was used – so the team can see how many people use it, which versions and systems,
-and whether people come back. There is no id for your computer or for you. It rests on your consent: the file below is
-stored on your computer and its days leave it as counts (§ 25(1) TDDDG, Art. 6(1)(a) GDPR).
+**On unless you switch it off** (since 3.3.1 – Settings › Online › “Help with anonymous daily usage statistics”; an
+install that switched it off, or answered the 3.3.0 question with “No thanks”, stays off). While it is on, once a day
+souldew counts that it was used – so the team can see how many people use it, which versions and systems, and whether
+people come back. There is no id for your computer or for you. Legal basis: legitimate interest (Art. 6(1)(f) GDPR);
+switching it off is the objection and deletes the file below.
 
 ### When
 

@@ -35,8 +35,8 @@ export function OnlineSection({ cfg, save, toast, reloadStatus }) {
       <${Item} id="presence"><label class="check"><input type="checkbox" checked=${cfg.presence !== false} onChange=${(e) => save({ presence: e.target.checked })} /><span>${t('set.presence', 'Count me in “playing now” (anonymous)')}
         <span class="hint">${t('set.presenceHint3', 'Only while a game runs: system, mode (solo, Nuzlocke, SoulLink or Play together) and app version with a random id, for the player count on the souldew Discord – no name, no game, no IP stored, no id that stays.')}
           ${' '}${more}</span></span></label><//>
-      <${Item} id="usage-count"><label class="check"><input type="checkbox" checked=${cfg.usageCount === true} onChange=${(e) => save({ usageCount: e.target.checked })} /><span>${t('set.usageCount', 'Help with anonymous daily usage statistics')}
-        <span class="hint">${t('set.usageCountHint', 'Off unless you switch it on. Once a day: “souldew was used today” with the version, the system, the week of first use and on how many recent days it ran – for the team’s statistics. To count those days, souldew keeps a small list of dates on this computer; switching off deletes it. No name, no game, no IP stored, no id that stays.')}
+      <${Item} id="usage-count"><label class="check"><input type="checkbox" checked=${cfg.usageCount !== false} onChange=${(e) => save({ usageCount: e.target.checked })} /><span>${t('set.usageCount', 'Help with anonymous daily usage statistics')}
+        <span class="hint">${t('set.usageCountHint', 'On unless you switch it off. Once a day: “souldew was used today” with the version, the system, the week of first use and on how many recent days it ran – for the team’s statistics. To count those days, souldew keeps a small list of dates on this computer; switching off deletes it. No name, no game, no IP stored, no id that stays.')}
           ${' '}${more}</span></span></label><//>
     <//>
     <${Group} title=${t('nav.stream', 'Stream')}>
