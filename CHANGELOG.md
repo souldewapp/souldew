@@ -2,6 +2,35 @@
 
 `npm run release` takes the release notes from the section of the version being released.
 
+## 3.3.1
+
+- **No more freeze after a linked death with Random link** (ticket #99): with the Random link challenge mode on, two
+  draws could claim the same Pokémon after a few deaths, and the app locked up while the game kept running underneath –
+  and again at every start. The newer draw now wins, and a safety brake stops the repairs before they could ever block
+  the window. Runs that were stuck open again, with nothing lost.
+- **Revive works while the Pokémon is still fainted:** live tracking saw it at 0 HP right after you picked Revive and put
+  it back in the graveyard. Now it stays alive until it has HP again; a new faint after that counts as usual.
+- **Sun/Moon and Ultra Sun/Ultra Moon: one place, one area.** Route 1, Hau'oli City, Malie City and other places have
+  several parts inside the game, and souldew made a separate area of the same name for each – so partners catching in
+  different parts of the same route never got linked. They are one area now, also in runs that already exist (where
+  both parts hold a catch of the same player, the first one counts and the log says so).
+- **Fast-forward always offers 2×.** souldew hid 2× and 3× when it measured that your computer can't reach them, so
+  some games only went 1× or 4×. 2× is always there now, the top step says "max" when it means "as fast as it goes",
+  and old measurements expire after a week.
+- **3DS on NVIDIA graphics cards:** when Vulkan crashed under 3.0.1, souldew switched that card to the slow software
+  renderer for good, so later fixes never got a chance (#97, #98). The fallback is now remembered per souldew version:
+  after an update Vulkan gets tried again, and falls back again only if it really crashes.
+- **.cia files** go to Azahar (File › Install CIA…) instead of the built-in 3DS player, which can't start them and only
+  showed a black screen with a hint about security software.
+- **"No picture" says what's likely:** first the game file (a decrypted .3ds, .cci or .cxi), then the 3DS renderer and
+  the graphics driver (Settings › About › 3DS renderer), security software last. An incomplete 3DS file now tells you to
+  add the same file again, which replaces the broken copy.
+- **Randomizer: Alpha Sapphire / Omega Ruby black screen** (ticket #89): a randomized Kyogre (Groudon in Omega Ruby) in
+  the Cave of Origin left the scene black. That one legendary now stays as it is; every other static encounter is still
+  randomized.
+- **German Yellow is tracked live** (ticket #101), with the US Yellow memory layout – only when the game's own code
+  confirms it, otherwise it stays unsupported as before.
+
 ## 3.3.0
 
 - **The game in the middle again.** The big play view puts the game exactly in the middle: left the place with every
