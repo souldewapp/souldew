@@ -140,7 +140,8 @@ public class SoulLinkBridge {
             RomHandler.Factory[] ctr = { new Gen6RomHandler.Factory(), new Gen7RomHandler.Factory() };
             for (RomHandler.Factory f : ctr) {
                 if (f.isLoadable(path)) {
-                    handler = followTms ? followHandler(f, random) : f.create(random);
+                    // (X/Y and Omega Ruby/Alpha Sapphire always through FollowGen6: its keepCaveOfOrigin guard, #89)
+                    handler = followTms || f instanceof Gen6RomHandler.Factory ? followHandler(f, random) : f.create(random);
                     break;
                 }
             }
@@ -226,12 +227,40 @@ public class SoulLinkBridge {
         @Override public void randomizeTMMoves(Settings s) { super.randomizeTMMoves(s); if (follow != null) follow.apply(this, s); }
     }
 
+    // (Gen 6 loads through this class with and without the TM option: it also keeps the Cave of Origin's legendary, #89)
     static class FollowGen6 extends Gen6RomHandler implements FollowHolder {
         private TmFollow follow;
         FollowGen6(java.util.Random r) { super(r); }
         public void setTmFollow(TmFollow f) { follow = f; }
         public TmFollow follow() { return follow; }
         @Override public void randomizeTMMoves(Settings s) { super.randomizeTMMoves(s); if (follow != null) follow.apply(this, s); }
+        @Override public boolean setStaticPokemon(List<StaticEncounter> statics) { return super.setStaticPokemon(keepCaveOfOrigin(this, statics)); }
+    }
+
+    /**
+     * Omega Ruby / Alpha Sapphire (#89): the legendary of the Cave of Origin – Groudon in Omega Ruby, Kyogre in Alpha
+     * Sapphire (the 382/383 among UPR's MainGameLegendaries) – stays as it is. UPR only fixes the scripted scene of
+     * Rayquaza (fixRayquazaORAS); with another Pokémon in the cave the screen stays black. Like the Gen 4/5 guard in
+     * forRom, but for this one static only: its entry (with the ones linked to it) comes back from the game's own list
+     * when the species was changed – levels and every other static are written as given. Draws no random numbers, so a
+     * seed randomizes everything else the same. X/Y (no 382/383 there): the list as it is.
+     */
+    static List<StaticEncounter> keepCaveOfOrigin(RomHandler h, List<StaticEncounter> statics) {
+        if (!h.hasMainGameLegendaries()) return statics;
+        List<Integer> cave = new ArrayList<Integer>();
+        for (int n : h.getMainGameLegendaries()) if (n == 382 || n == 383) cave.add(n);
+        if (cave.isEmpty()) return statics;
+        List<StaticEncounter> original = h.getStaticPokemon();
+        if (original.size() != statics.size()) return statics;
+        List<StaticEncounter> out = new ArrayList<StaticEncounter>(statics);
+        for (int i = 0; i < out.size(); i++) {
+            StaticEncounter o = original.get(i);
+            StaticEncounter n = out.get(i);
+            if (o.pkmn == null || !cave.contains(o.pkmn.number)) continue;
+            if (n.pkmn != null && n.pkmn.number == o.pkmn.number && n.forme == o.forme) continue;
+            out.set(i, o);
+        }
+        return out;
     }
 
     static class FollowGen7 extends Gen7RomHandler implements FollowHolder {
