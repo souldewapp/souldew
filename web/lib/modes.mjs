@@ -130,47 +130,86 @@ async function resolveLink(doc, manifest, area) {
   return out;
 }
 
-/** Put a link draw's moves into the doc (idempotent: the repair after a sync wrote over one of them). */
+/** Put a link draw's moves into the doc (idempotent: the repair after a sync wrote over one of them). → wrote any? */
 function applyLink(doc, manifest, rec) {
   const w = linkWrites(modeStateOf(doc, manifest), rec);
-  if (Object.keys(w).length) doc.batch(w);
+  if (!Object.keys(w).length) return false;
+  doc.batch(w);
+  return true;
 }
+
+/** The director's brake: more repairs than this within the window is a logic error – it stops instead of freezing the app. */
+const GUARD_WRITES = 200;
+const GUARD_MS = 5000;
 
 /**
  * The host's side (drawsHere): watch the doc and draw what is due. Returns a function that stops it. Draws only while
  * the run goes on; each draw at most once at a time (the signing is a request to this computer's server).
+ * It looks again on a timer (never a microtask: a loop of those never lets the page draw – 3.3.1's freeze), not for
+ * the changes it writes itself, and stops with a warning when it writes far too often.
  */
 export function startDirector(doc, manifest) {
   if (!drawsHere(doc, manifest)) return () => {};
-  let queued = false;
+  let timer = null;
+  let stopped = false;
+  let own = false; // (the director is writing: those changes are no reason to look again)
+  let since = 0;
+  let writes = 0;
+  const repair = (rec) => {
+    own = true;
+    let wrote = false;
+    try {
+      wrote = applyLink(doc, manifest, rec);
+    } finally {
+      own = false;
+    }
+    if (!wrote) return;
+    const now = Date.now();
+    if (now - since > GUARD_MS) {
+      since = now;
+      writes = 0;
+    }
+    if (++writes > GUARD_WRITES) {
+      stopped = true;
+      console.warn(`[modes] director stopped: ${writes} Random link repairs within ${GUARD_MS} ms (reopen the run to start it again)`);
+    }
+  };
   const step = () => {
-    queued = false;
-    const st = modeStateOf(doc, manifest);
+    timer = null;
+    if (stopped) return;
+    let st = modeStateOf(doc, manifest);
     if (st.status) return;
     const r = st.rules;
     const mode = runMode(manifest);
+    if (modeOn(r, 'randomLink', mode)) {
+      for (const [area, p] of Object.entries(st.pairs)) {
+        if (stopped) return;
+        if (p.state !== 'dead') continue;
+        const rec = st.draws.links[area];
+        if (linkActive(st, rec)) repair(rec);
+        else if (p.relink === 'pending') resolveLink(doc, manifest, area);
+      }
+      // (the others below see the moved Pokémon – the director doesn't look again for its own writes)
+      st = modeStateOf(doc, manifest);
+    }
     const due = rouletteDue(st);
     if (due) spinRoulette(doc, manifest, due);
     const b = bombDue(st);
     if (b) moveBomb(doc, manifest, b);
     if (typesDue(st)) spinTypes(doc, manifest);
-    if (modeOn(r, 'randomLink', mode)) {
-      for (const [area, p] of Object.entries(st.pairs)) {
-        if (p.state !== 'dead') continue;
-        const rec = st.draws.links[area];
-        if (linkActive(st, rec)) applyLink(doc, manifest, rec);
-        else if (p.relink === 'pending') resolveLink(doc, manifest, area);
-      }
-    }
   };
   const kick = () => {
-    if (queued) return;
-    queued = true;
-    queueMicrotask(step);
+    if (timer || stopped) return;
+    timer = setTimeout(step, 0);
   };
   kick();
   const RELEVANT = /^(pair:|enc:|party:|live:|bout:|wild:|rules$|run:status$|run:resumed$|draw:)/;
-  return doc.subscribe((keys) => keys.some((k) => RELEVANT.test(k)) && kick());
+  const unsub = doc.subscribe((keys) => !own && keys.some((k) => RELEVANT.test(k)) && kick());
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    unsub();
+  };
 }
 
 // ---- the type lottery's pools -------------------------------------------------------------------------------------

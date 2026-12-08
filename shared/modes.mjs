@@ -527,14 +527,28 @@ export function drawLink(st, area, seed, { at = Date.now() } = {}) {
 /** Is the link draw `rec` the one of the death that stands in its area now? */
 export const linkActive = (st, rec) => !!rec && st.pairs[rec.area]?.state === 'dead' && (st.pairs[rec.area].diedAt ?? null) === (rec.diedAt ?? null);
 
+/** Is the link draw of area `a` newer than the one of area `b`? By their doc times – equal ones by the area, the same on every computer. */
+function linkNewer(st, a, b) {
+  const ta = st.stamp(`${LINK_PREFIX}${a}`);
+  const tb = st.stamp(`${LINK_PREFIX}${b}`);
+  return ta > tb || (ta === tb && a > b);
+}
+
 /**
  * The writes that make the doc match an active link draw (idempotent – the host repeats it after a sync that wrote
  * over a moved encounter): per victim the two encounters in their places (by identity: the newest copy wherever it is
  * now, the draw's copy when it is gone), and the death record marked done – with the pick or carrier among the moved
  * Pokémon (the roulette's pick dying here ends the run, the bomb on X explodes). {} when everything is in place.
+ * A newer link draw that still stands wins (as for unlinkWrites): the places it filled and the Pokémon it moved again
+ * are left alone – else the two draws would write over each other for ever (3.3.1: the host's app froze).
  */
 export function linkWrites(st, rec) {
   if (!linkActive(st, rec)) return {};
+  const taken = new Set(); // `${area}:${slot}` and `${slot}|${encId}` a newer standing draw claims
+  for (const [a, other] of Object.entries(st.draws.links)) {
+    if (a === rec.area || !linkActive(st, other) || !linkNewer(st, a, rec.area)) continue;
+    for (const [s, v] of Object.entries(other.victims || {})) taken.add(`${a}:${s}`).add(`${v.area}:${s}`).add(`${s}|${v.x}`).add(`${s}|${v.b}`);
+  }
   const out = {};
   const pick = roulettePick(st);
   const bomb = bombCarrier(st);
@@ -546,8 +560,11 @@ export function linkWrites(st, rec) {
     const find = (id, copy) => (encId(here) === id ? here : encId(there) === id ? there : copy);
     const x = find(v.x, v.xEnc);
     const b = find(v.b, v.bEnc);
-    if (encId(here) !== v.x) out[`enc:${rec.area}:${s}`] = x;
-    if (encId(there) !== v.b) out[`enc:${v.area}:${s}`] = b;
+    const put = (area, id, e) => {
+      if (!taken.has(`${area}:${s}`) && !taken.has(`${s}|${id}`)) out[`enc:${area}:${s}`] = e;
+    };
+    if (encId(here) !== v.x) put(rec.area, v.x, x);
+    if (encId(there) !== v.b) put(v.area, v.b, b);
     if (pick?.area === v.area) roulette = Number(pick.seq) || 1;
     if (bomb?.area === v.area) blast = Number(bomb.seq) || 1;
   }
@@ -573,7 +590,7 @@ export function unlinkWrites(st, area) {
     if (deadArea(st, v.area)) return { refused: 'later' };
   }
   for (const [a, other] of Object.entries(st.draws.links)) {
-    if (a === area || !linkActive(st, other) || !(st.stamp(`${LINK_PREFIX}${a}`) > st.stamp(`${LINK_PREFIX}${area}`))) continue;
+    if (a === area || !linkActive(st, other) || !linkNewer(st, a, area)) continue;
     if (Object.values(other.victims || {}).some((v) => ids.has(v.x) || ids.has(v.b))) return { refused: 'later' };
   }
   const out = {};
