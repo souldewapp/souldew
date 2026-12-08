@@ -4763,7 +4763,7 @@
   "plus.trialUsed": "La prueba gratuita ya se usó en esta cuenta de Discord.",
   "common.ok": "OK",
   "ctr.noPictureTitle": "No llega imagen del juego de 3DS",
-  "ctr.noPicture": "No llega ninguna imagen del juego de 3DS a souldew. Un software de seguridad con «protección web» o «análisis HTTPS» puede bloquear la conexión de souldew en este ordenador: añade allí una excepción para souldew y vuelve a iniciar el juego.",
+  "ctr.noPicture": "No llega ninguna imagen del juego de 3DS a souldew. Revisa primero el archivo del juego: el reproductor integrado necesita un .3ds, .cci o .cxi descifrado (un .cia solo funciona en Azahar). Si está bien, prueba otro renderizador en Ajustes › Acerca de › Renderizador de 3DS (Software o Vulkan) y actualiza tu controlador gráfico. Un software de seguridad con «análisis HTTPS» también puede bloquear souldew: añade allí una excepción para souldew.",
   "err.dialogText": "Una ventana tuvo un problema y se cerró. Tus partidas y tus juegos están bien.",
   "err.dialogTitle": "Eso no ha funcionado",
   "feed.clock": "puso el reloj del juego en {offset} para todos",

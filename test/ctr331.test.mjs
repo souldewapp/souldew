@@ -1,5 +1,6 @@
 // 3.3.1, 3DS: "auto" retries Vulkan after an update (#97, #98 – an NVIDIA card stuck on the slow Software renderer since
-// 3.0.1's crash), and a .cia goes to Azahar instead of the built-in player (which can't start it).
+// 3.0.1's crash), a .cia goes to Azahar instead of the built-in player (which can't start it), and the "no picture"
+// text names the common causes first.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -93,5 +94,23 @@ test('/api/ctr/start: a .cia is refused with its own code (Azahar plays it) – 
     assert.ok(s, `${lang} err.ctrCia`);
     assert.match(s, /Azahar/);
     assert.match(s, /CIA/);
+  }
+});
+
+test('"no picture": the game file and the renderer come first, security software last – in every language, with the real menu path', () => {
+  const player = readFileSync(new URL('../web/lib/ctrplayer.mjs', import.meta.url), 'utf8');
+  assert.equal(dict('en')['ctr.noPicture'], player.match(/t\('ctr\.noPicture', '([^']*)'\)/)[1], 'en.json = the source text');
+  const security = { en: /Security software/, de: /Sicherheitssoftware/, fr: /logiciel de sécurité/i, es: /software de seguridad/i, it: /software di sicurezza/i };
+  for (const lang of LANGS) {
+    const d = dict(lang);
+    const s = d['ctr.noPicture'];
+    assert.match(s, /\.3ds, \.cci (or|oder|ou|o) \.cxi/, lang);
+    assert.match(s, /\.cia/, lang);
+    // the renderer setting by the names the settings page shows (Settings › About › 3DS renderer)
+    const path = `${d['nav.settings']} › ${d['set.about']} › ${d['set.ctrRenderer']}`;
+    assert.ok(s.includes(path), `${lang}: ${path}`);
+    assert.ok(s.includes(d['set.ctrRendererSoftware']), `${lang}: Software`);
+    const sec = s.search(security[lang]);
+    assert.ok(sec > s.indexOf(path) && sec > s.indexOf('.cia'), `${lang}: security software last`);
   }
 });

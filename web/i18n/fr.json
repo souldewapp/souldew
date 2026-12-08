@@ -4763,7 +4763,7 @@
   "plus.trialUsed": "L’essai gratuit a déjà été utilisé sur ce compte Discord.",
   "common.ok": "OK",
   "ctr.noPictureTitle": "Aucune image du jeu 3DS",
-  "ctr.noPicture": "Aucune image du jeu 3DS n’arrive dans souldew. Un logiciel de sécurité avec « protection web » ou « analyse HTTPS » peut bloquer la connexion de souldew sur cet ordinateur – ajoute-y une exception pour souldew, puis relance le jeu.",
+  "ctr.noPicture": "Aucune image du jeu 3DS n’arrive dans souldew. Vérifie d’abord le fichier du jeu : le lecteur intégré a besoin d’un .3ds, .cci ou .cxi déchiffré (un .cia ne se joue que dans Azahar). S’il est bon, essaie un autre rendu dans Paramètres › À propos › Rendu 3DS (Logiciel ou Vulkan) et mets à jour ton pilote graphique. Un logiciel de sécurité avec « analyse HTTPS » peut aussi bloquer souldew – ajoute-y une exception pour souldew.",
   "err.dialogText": "Une fenêtre a rencontré un problème et a été fermée. Tes runs et tes jeux n’ont rien.",
   "err.dialogTitle": "Ça n’a pas marché",
   "feed.clock": "a réglé l’horloge du jeu sur {offset} pour tout le monde",

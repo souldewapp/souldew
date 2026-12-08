@@ -877,7 +877,7 @@
   "ctr.failedHint": "Some graphics cards and drivers can’t run souldew’s built-in 3DS player yet. Azahar, the free 3DS emulator, plays the same games – with live tracking. You can switch back any time in Settings › Games.",
   "ctr.failedSoftwareHint": "Vulkan doesn’t work with this graphics card or its driver, and without the graphics card the game stopped. Azahar, the free 3DS emulator app, plays the same games – with live tracking – and can use the graphics card with OpenGL (its graphics settings). You can switch back any time in Settings › Games.",
   "ctr.failedTitle": "The 3DS game has stopped",
-  "ctr.noPicture": "No picture is reaching souldew from the 3DS game. Security software with “web protection” or “HTTPS scanning” can block souldew’s connection on this computer – add an exception for souldew there, then start the game again.",
+  "ctr.noPicture": "No picture is reaching souldew from the 3DS game. First check the game file: the built-in player needs a decrypted .3ds, .cci or .cxi (a .cia plays only in Azahar). If it’s fine, try another renderer in Settings › About › 3DS renderer (Software or Vulkan) and update your graphics driver. Security software with “HTTPS scanning” can also block souldew – add an exception for souldew there.",
   "ctr.noPictureTitle": "No picture from the 3DS game",
   "ctr.noVulkanText": "souldew’s own 3DS player needs it. Install the latest driver for your graphics card from NVIDIA, AMD or Intel and restart the computer – then 3DS games play in souldew again. Until then, they play in Azahar.",
   "ctr.noVulkanTitle": "Your graphics driver has no Vulkan",

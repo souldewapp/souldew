@@ -4763,7 +4763,7 @@
   "plus.trialUsed": "Die kostenlose Testphase wurde für dieses Discord-Konto schon genutzt.",
   "common.ok": "OK",
   "ctr.noPictureTitle": "Kein Bild vom 3DS-Spiel",
-  "ctr.noPicture": "Vom 3DS-Spiel kommt kein Bild bei souldew an. Sicherheitssoftware mit „Webschutz“ oder „HTTPS-Prüfung“ kann die Verbindung von souldew auf diesem Computer blockieren – füge dort eine Ausnahme für souldew hinzu und starte das Spiel dann neu.",
+  "ctr.noPicture": "Vom 3DS-Spiel kommt kein Bild bei souldew an. Prüfe zuerst die Spieldatei: Der eingebaute Player braucht eine entschlüsselte .3ds, .cci oder .cxi (eine .cia läuft nur in Azahar). Ist sie in Ordnung, probiere einen anderen Renderer unter Einstellungen › Info › 3DS-Renderer (Software oder Vulkan) und aktualisiere deinen Grafiktreiber. Auch Sicherheitssoftware mit „HTTPS-Prüfung“ kann souldew blockieren – füge dort eine Ausnahme für souldew hinzu.",
   "err.dialogText": "Ein Fenster hatte ein Problem und wurde geschlossen. Deinen Runs und Spielen geht es gut.",
   "err.dialogTitle": "Das hat nicht geklappt",
   "feed.clock": "hat die Spieluhr für alle auf {offset} gestellt",
