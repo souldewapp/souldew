@@ -12,7 +12,7 @@ import { initPlayLayouts } from './lib/playlayouts.mjs';
 import { initHandheld, prewarm as prewarmHandheld } from './lib/handheld/look.mjs';
 import { primeAudio } from './lib/handheld/steady.mjs';
 import { detectLayout, resolveHotkeys, accelerator } from './lib/controls.mjs';
-import { applySnapshot, applyTogether, isTogether, runSection, runStateId, togetherGames, announceGame, snapshotFromSave, players as getPlayers, areaName, feedText, othersOf, slotsOf, runMode, checks, loadLocationTables, genOfRun, wipedSlot, failRun, logLinkTrade, logLinkBattle, rules as getRules, lives as getLives, livesFor, settleLives, settleModes, revealHeld, startRules, HELD_PREFIX } from './lib/run.mjs';
+import { applySnapshot, applyTogether, isTogether, runSection, runStateId, togetherGames, announceGame, snapshotFromSave, players as getPlayers, areaName, feedText, othersOf, slotsOf, runMode, checks, loadLocationTables, genOfRun, wipedSlot, failRun, logLinkTrade, logLinkBattle, rules as getRules, lives as getLives, livesFor, settleLives, settleModes, revealHeld, startRules, HELD_PREFIX, mergeSamePlaces } from './lib/run.mjs';
 import { attachRps } from './lib/worldrps.mjs';
 import { inviteBlock, BLOCK_CODE } from '/shared/playtogether.mjs';
 import { hardCapOn } from '/shared/rules.mjs';
@@ -644,6 +644,7 @@ function App() {
       for (const s of slotsOf(m)) if (!d.get(`player:${s}`) && m.players?.[s]) d.set(`player:${s}`, m.players[s]);
       applyJoinName(d, m);
       initRules(d, m);
+      mergeSamePlaces(d, m); // (Gen 7: the parts of a place were areas of their own before – lib/run.mjs)
       // Older versions kept the Discord webhook in the shared rules: hand it to the server once (it moves it into
       // this computer's config) and drop it from the doc, so it no longer syncs to the partner.
       const legacy = d.get('rules');

@@ -126,7 +126,9 @@ export function progression(doc, manifest) {
   } else {
     list = [{ kind: 'area', key: 'starter', name: t('area.starter', 'Starter'), met: [], special: 'starter' }];
   }
-  const dynamic = Object.entries(custom).map(([key, a]) => ({ kind: 'area', key, name: numberedAreaName(key, a) || a.name, met: a.met || [], custom: !a.auto, order: a.order || 0, after: a.after }));
+  // (an area merged into its place's – mergeSamePlaces – isn't listed, unless an encounter came in there since: a
+  // partner's older app, until the next merge moves it)
+  const dynamic = Object.entries(custom).filter(([key, a]) => !a?.mergedInto || Object.keys(doc.scan(`enc:${key}:`)).length).map(([key, a]) => ({ kind: 'area', key, name: numberedAreaName(key, a) || a.name, met: a.met || [], custom: !a.auto, order: a.order || 0, after: a.after }));
   for (const item of dynamic.sort((a, b) => a.order - b.order)) {
     if (item.after) {
       const idx = list.findIndex((x) => x.key === item.after);
@@ -171,9 +173,83 @@ export function areaForCatch(doc, manifest, gen, metLocation, { create = true } 
     const k = areaForMetLocation(metLocation);
     if (k) return k;
   }
-  const key = `m${gen}-${metLocation}`;
-  if (create && !doc.get(`area:${key}`)) doc.set(`area:${key}`, { name: locationName(gen, metLocation), met: [metLocation], auto: true, order: Date.now() });
+  const id = samePlace(gen, metLocation);
+  const key = `m${gen}-${id}`;
+  if (create && !doc.get(`area:${key}`)) doc.set(`area:${key}`, { name: locationName(gen, id), met: [id], auto: true, order: Date.now() });
   return key;
+}
+
+// Sun/Moon and Ultra Sun/Ultra Moon record several places under one name – the parts of a route or a city ("Route 1" is
+// 6, 8 and 230: Hau'oli Outskirts, Trainers' School, Professor's house; PKHeX locations gen7). Each was an area of its
+// own, so two players catching in different parts of Route 1 got two "Route 1" areas that never linked (Ultra Sun
+// report). A place is its first id. X/Y and Omega Ruby/Alpha Sapphire give every place one id (test/samearea.test.mjs).
+const SAME_PLACE = { 7: { 8: 6, 230: 6, 20: 18, 22: 18, 28: 26, 32: 30, 36: 34, 48: 46, 84: 82, 88: 86, 102: 62, 192: 132 } };
+/** The met location a place is filed under: its first id when the game has several for it (SAME_PLACE), else `id`. */
+export const samePlace = (gen, id) => SAME_PLACE[gen]?.[id] ?? id;
+
+/**
+ * Runs from before: a Gen 7 catch in another part of a place got an area of its own (SAME_PLACE) – its encounters, its
+ * group and a death held back move to the place's area, so the partners' catches there link. The old area stays,
+ * marked `mergedInto` (the log's lines still name it; the board doesn't list it). Where both have an encounter of the
+ * same player, the first one counts, like a second catch on a route: the later one is taken off (a log line says so –
+ * a tracked Pokémon waits in "From your game" from the next read on). A dead group isn't joined by the other part's
+ * encounters (no death after the fact): that area stays as it was.
+ * Also moves what a partner's older app files under such an area later. → whether anything changed.
+ */
+export function mergeSamePlaces(doc, manifest) {
+  if (!doc || isTogether(manifest)) return false;
+  let changed = false;
+  for (const [akey, a] of Object.entries(doc.scan('area:'))) {
+    const m = /^m(\d)-(\d+)$/.exec(akey);
+    const to = m ? samePlace(Number(m[1]), Number(m[2])) : null;
+    if (!m || !a || to === Number(m[2])) continue;
+    const tkey = `m${m[1]}-${to}`;
+    const pa = doc.get(`pair:${akey}`, null);
+    const pt = doc.get(`pair:${tkey}`, null);
+    const encs = Object.entries(doc.scan(`enc:${akey}:`));
+    // (a dead group isn't joined by the other part's encounters: no death after the fact – that area stays as it is)
+    if ((pa?.state === 'dead' && Object.keys(doc.scan(`enc:${tkey}:`)).length) || (pt?.state === 'dead' && encs.length)) {
+      if (a.mergedInto) doc.set(`area:${akey}`, (({ mergedInto: _m, ...rest }) => rest)(a));
+      continue;
+    }
+    const writes = {};
+    const target = doc.get(`area:${tkey}`, null);
+    if (!target) writes[`area:${tkey}`] = { name: a.name || locationName(Number(m[1]), to), met: [to], auto: true, order: a.order || Date.now(), ...(a.after ? { after: a.after } : {}) };
+    const lines = [];
+    for (const [k, e] of encs) {
+      const slot = k.slice(k.lastIndexOf(':') + 1);
+      writes[`enc:${akey}:${slot}`] = null;
+      const there = doc.get(`enc:${tkey}:${slot}`, null);
+      if (!e) continue;
+      if (!there) {
+        writes[`enc:${tkey}:${slot}`] = e;
+        continue;
+      }
+      if (e.key && e.key === there.key) continue; // (the same Pokémon twice)
+      const later = (e.at || 0) < (there.at || 0) ? there : e;
+      if (later === there) writes[`enc:${tkey}:${slot}`] = e;
+      const name = later.nickname || (later.species ? { species: later.species } : '?');
+      lines.push([{ type: 'edit', slot, area: tkey, msg: msg('feed.samePlaceLater', '{area}: {name} was a second encounter there – the first one counts', { area: { area: tkey }, name }) }, `same-${akey}-${slot}`]);
+    }
+    if (pa) {
+      writes[`pair:${akey}`] = null;
+      if (!pt || pa.state === 'dead') writes[`pair:${tkey}`] = pa;
+      else if (pt.state !== 'dead') writes[`pair:${tkey}`] = { ...pa, ...pt };
+    }
+    for (const [hk, h] of Object.entries(doc.scan(HELD_PREFIX))) {
+      if (!hk.endsWith(`:${akey}`)) continue;
+      const nk = `${HELD_PREFIX}${hk.slice(0, -akey.length)}${tkey}`;
+      writes[`${HELD_PREFIX}${hk}`] = null;
+      if (h && !doc.get(nk, null)) writes[nk] = h;
+    }
+    if (a.mergedInto !== tkey) writes[`area:${akey}`] = { ...a, mergedInto: tkey };
+    if (Object.keys(writes).length) {
+      doc.batch(writes);
+      for (const [entry, id] of lines) feedMsg(doc, manifest, entry, id);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /**
@@ -185,11 +261,12 @@ export function areaForPlace(doc, manifest, gen, here, { create = false } = {}) 
   if (!doc || !manifest || !here || here.gen !== gen || !Number.isInteger(here.id)) return null;
   if (profileOf(manifest).curated) return areaForMetLocation(here.id);
   const name = String(here.name || '').toLowerCase();
+  const id = samePlace(gen, here.id);
   const list = progression(doc, manifest).filter((x) => x.kind === 'area' && !x.special);
-  const hit = list.find((x) => (x.met || []).includes(here.id) && x.key.startsWith(`m${gen}-`)) || (name && list.find((x) => String(x.name || '').toLowerCase() === name));
+  const hit = list.find((x) => (x.met || []).some((v) => samePlace(gen, v) === id) && x.key.startsWith(`m${gen}-`)) || (name && list.find((x) => String(x.name || '').toLowerCase() === name));
   if (hit) return hit.key;
-  const key = `m${gen}-${here.id}`;
-  if (create && !doc.get(`area:${key}`)) doc.set(`area:${key}`, { name: here.name || locationName(gen, here.id), met: [here.id], auto: true, order: Date.now() });
+  const key = `m${gen}-${id}`;
+  if (create && !doc.get(`area:${key}`)) doc.set(`area:${key}`, { name: here.name || locationName(gen, id), met: [id], auto: true, order: Date.now() });
   return key;
 }
 
@@ -217,12 +294,14 @@ export function locationChoices(manifest, gen) {
     const oras = /^EC[RL]/.test(code);
     return rows(LOC6?.map, (id) => id > 4 && id < 30000 && (oras ? id >= 170 : id < 170));
   }
-  if (gen === 7) return rows(LOC7?.map, (id) => id > 4 && id < 30000);
+  if (gen === 7) return rows(LOC7?.map, (id) => id > 4 && id < 30000 && samePlace(7, id) === id); // (a place once – SAME_PLACE)
   return [];
 }
 
 export function areaName(doc, manifest, key) {
-  return progression(doc, manifest).find((x) => x.key === key)?.name || key;
+  const list = progression(doc, manifest);
+  const into = list.some((x) => x.key === key) ? null : doc.get(`area:${key}`, null)?.mergedInto; // (mergeSamePlaces)
+  return list.find((x) => x.key === (into || key))?.name || key;
 }
 
 export function encounter(doc, area, slot) {
@@ -1782,7 +1861,10 @@ export function applySnapshot(doc, manifest, gen, slot, snap, { auto = true, rd 
   if (snap.source === 'save' && was?.source === 'live' && Date.now() - (was.at || 0) < LIVE_FRESH) {
     return { inbox: [], alerts: [], newCatches: [], deaths: [], failed: null };
   }
-  if (snap.source === 'live' && !profileOf(manifest).curated) nameNumberedAreas(doc);
+  if (snap.source === 'live' && !profileOf(manifest).curated) {
+    nameNumberedAreas(doc);
+    mergeSamePlaces(doc, manifest);
+  }
   const r = rules(doc, manifest);
   const solo = runMode(manifest) === 'nuzlocke';
   const statusBefore = doc.get('run:status', null);

@@ -503,6 +503,7 @@
   "feed.deathSolo": "{area}: el Pokémon ha muerto",
   "feed.encDeleted": "{area}: {old} quitado a mano ({who})",
   "feed.encMoved": "{name} movido a mano de {from} a {to} ({who})",
+  "feed.samePlaceLater": "{area}: {name} fue un segundo encuentro allí – cuenta el primero",
   "feed.encReplaced": "{area}: {old} sustituido a mano por {new} ({who})",
   "feed.evolved": "{from} ha evolucionado a {to}",
   "feed.faintedBy": "{name} se debilitó contra {enemy} (Nv. {lv}, {kind})",
