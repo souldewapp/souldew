@@ -876,7 +876,7 @@ export function GameSession({ session, mode }) {
       if (e.data?.type === 'emu-black' && target.system === '3ds') {
         diag('perf', { type: 'ctrBlack', seconds: Number(e.data.seconds) || 0, renderer: String(e.data.renderer || ''), title: String(e.data.title || ''), frames: Number(e.data.frames) || 0, liveMemory: !!e.data.liveMemory });
         toast({ kind: 'warn', ttl: 30000, title: t('ctr.blackTitle', 'The 3DS game shows only a black screen'),
-          text: t('ctr.blackText', 'If it stays black, the game file may be incomplete – remove it from the library and add the game again – or your graphics driver can’t draw it: try Settings › About › 3DS renderer › Software. “Save diagnostics” in the sound menu records what souldew sees.') });
+          text: t('ctr.blackText', 'If it stays black, the game file may be incomplete – add the same game file again (Library › Add files) – it replaces the broken copy – or your graphics driver can’t draw it: try Settings › About › 3DS renderer › Software. “Save diagnostics” in the sound menu records what souldew sees.') });
       }
       // the 3DS player's stream to its host (ticket #77): every open and end – with the WebSocket's close code – for
       // "Save diagnostics"; no picture over any way: what can cause it (lib/ctrplayer.mjs tellNoPicture)
