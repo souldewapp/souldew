@@ -36,6 +36,24 @@ test('the setting: auto picks Vulkan, or what was learned for the last graphics 
   assert.equal(R.validRenderer(undefined), 'auto');
 });
 
+test('#97/#98: a step down counts for its souldew build only – a new app version or 3DS core tries Vulkan once more, and steps down again if it still crashes', () => {
+  const key = R.gpuKey({ name: 'NVIDIA GeForce RTX 3070', vendor: '10de', device: '2484', driver: '581.57' });
+  assert.equal(R.memoKey(key, '3.3.1/1a2b3c4d'), `${key}#3.3.1/1a2b3c4d`);
+  assert.equal(R.memoKey(null, '3.3.1/x'), '?#3.3.1/x');
+  assert.equal(R.memoKey(key, ''), key);
+  // what 3.0.1 remembered (the card alone): no longer counts
+  const old = R.remember({}, key, 'software');
+  assert.deepEqual(R.pickRenderer({ setting: 'auto', memo: old, lastGpu: key, build: '3.3.1/1a2b3c4d' }), { mode: 'vulkan', auto: true });
+  // Vulkan crashed again on this build: remembered for it – the next start of the same build goes straight to Software
+  const now = R.remember(old, R.memoKey(key, '3.3.1/1a2b3c4d'), 'software');
+  assert.deepEqual(R.pickRenderer({ setting: 'auto', memo: now, lastGpu: key, build: '3.3.1/1a2b3c4d' }), { mode: 'software', auto: true });
+  // the next app version, or the same version with another core: Vulkan again
+  assert.deepEqual(R.pickRenderer({ setting: 'auto', memo: now, lastGpu: key, build: '3.3.2/1a2b3c4d' }), { mode: 'vulkan', auto: true });
+  assert.deepEqual(R.pickRenderer({ setting: 'auto', memo: now, lastGpu: key, build: '3.3.1/ffff0000' }), { mode: 'vulkan', auto: true });
+  // a fixed choice stays fixed
+  assert.deepEqual(R.pickRenderer({ setting: 'vulkan', memo: now, lastGpu: key, build: '3.3.1/1a2b3c4d' }), { mode: 'vulkan', auto: false });
+});
+
 test('the fallback order, and the memory keeps the newest cards only', () => {
   assert.equal(R.nextRenderer('vulkan'), 'compat');
   assert.equal(R.nextRenderer('compat'), 'software');
