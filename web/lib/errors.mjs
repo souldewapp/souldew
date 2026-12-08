@@ -156,6 +156,7 @@ const TEXTS = {
   emulatorOpen: (v) => t('err.emulatorOpen', '{emu} is already open – start the game there, or close {emu} and start it from here', v),
   ctrNoPatch: () => t('err.ctrNoPatch', 'Nintendo 3DS games can’t be patched here'),
   ctrInArchive: () => t('err.ctrInArchive', 'Unpack the 3DS game from its archive into the library first'),
+  ctrCia: () => t('err.ctrCia', 'A .cia file can’t be started in souldew’s built-in 3DS player – it is installed, not started. Play it in Azahar: choose File › Install CIA… there, then start the game from Azahar’s list. Live data works the same.'),
   shinyUnsupported: () => t('err.shinyUnsupported', 'This run changes the shiny rate, and souldew can’t build that into this copy of the game – it needs an original Gen 3–5 game (Game Boy Advance or DS).'),
 // (one text for playing and randomizing: the player, the randomizer and Azahar all need a decrypted dump)
   ctrEncrypted: () => t('err.ctrEncrypted', 'This 3DS game file is encrypted. souldew and Azahar only play decrypted copies of your own games (.3ds, .cci or .cxi), and the randomizer needs a decrypted copy too – souldew doesn’t decrypt games.'),

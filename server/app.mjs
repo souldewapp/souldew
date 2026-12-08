@@ -40,7 +40,8 @@ import { AzaharBridge, enableRpc } from './lib/azahar.mjs';
 import { CtrSessions, ctrTools, saveStamp, ctrInventory, redactHome, ctrEncrypted, ctrFileReport, saveDirFor } from './lib/ctr.mjs';
 import { prepareUpdate, updateStamp } from './lib/ctrupdate.mjs';
 import { pickUpdate } from '../shared/ctr/update.mjs';
-import { pickRenderer, validRenderer, gpuKey, remember, validScale, scaleFor } from './lib/ctrrenderer.mjs';
+import { ctrInstallOnly } from '../shared/ctr.mjs';
+import { pickRenderer, validRenderer, gpuKey, memoKey, remember, validScale, scaleFor } from './lib/ctrrenderer.mjs';
 import { NativeSessions, nativeTools, NATIVE_CORES, linkTool, MAX_SAVE, MAX_STATE, GB_LOOKS, gbModel, nativeCoreId, ENGINE_SYSTEMS, hardCapSeatPatch } from './lib/native.mjs';
 import { LINK_SYSTEMS, MAX_LINK_SEATS, sameLinkSystem, linkUnavailable } from '../shared/link.mjs';
 import { cleanFavourites } from '../shared/favourites.mjs';
@@ -618,9 +619,31 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
   ctr.onRendererFailed = ({ gpu, to }) => {
     const cfg = loadConfig();
     const key = gpu ? gpuKey(gpu) : cfg.ctrLastGpu || '?';
-    saveConfig({ ctrRendererMemo: remember(cfg.ctrRendererMemo, key, to), ctrLastGpu: key });
+    saveConfig({ ctrRendererMemo: remember(cfg.ctrRendererMemo, memoKey(key, ctrBuild()), to), ctrLastGpu: key });
   };
-  const ctrRendererNow = (cfg = loadConfig()) => pickRenderer({ setting: cfg.ctrRenderer, memo: cfg.ctrRendererMemo, lastGpu: cfg.ctrLastGpu });
+  // ... and only for this build: the app version and the 3DS core (its patch stamp and size) – an update tries Vulkan
+  // once more (#97, #98). Worked out once the 3DS part is there.
+  let ctrBuildNow = null;
+  const ctrBuild = () => {
+    if (ctrBuildNow) return ctrBuildNow;
+    const tools = ctrToolsNow();
+    if (!tools.ok) return liveRuns.souldewVersion();
+    let stamp = '';
+    try {
+      stamp = readFileSync(join(tools.dir, 'SOULDEW_CORE'), 'utf8');
+    } catch {
+      // Azahar's own core: its size alone
+    }
+    let size = 0;
+    try {
+      size = statSync(tools.core).size;
+    } catch {
+      // (ctrTools just found it)
+    }
+    const core = createHash('sha1').update(`${stamp}|${size}`).digest('hex').slice(0, 8);
+    return (ctrBuildNow = `${liveRuns.souldewVersion()}/${core}`);
+  };
+  const ctrRendererNow = (cfg = loadConfig()) => pickRenderer({ setting: cfg.ctrRenderer, memo: cfg.ctrRendererMemo, lastGpu: cfg.ctrLastGpu, build: ctrBuild() });
   // A battery save the host sends after its page has gone (closed right after saving in the game): stored where the
   // play view would have put it – the run's save (and its HeartGold/SoulSilver watcher) or the solo game's.
   const native = new NativeSessions({
@@ -1997,6 +2020,9 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     if (!tools.ok) throw httpError(409, 'The 3DS part of souldew is missing', 'ctrMissing');
     if (typeof key !== 'string' || !key || key.length > 600) throw httpError(400, 'Invalid save key', 'badKey');
     const romPath = romPathFromUrl(rom);
+    // a .cia (shared/ctr.mjs CTR_BOOTABLE): installed in Azahar, the built-in player can't start it – say so instead of
+    // a game that never shows a picture (the play view sends it to Azahar already)
+    if (ctrInstallOnly(romPath)) throw httpError(409, 'A .cia file is installed in Azahar, not started – play it in Azahar', 'ctrCia');
     // what the file is (size, header, its own hashes – server/lib/ctrcheck.mjs): checked before the game starts, and
     // kept for "Save diagnostics"
     const file = ctrFileReport(romPath);

@@ -266,7 +266,9 @@ the others. The bridge runs with `-Xmx4608m` (UPR ZX's launcher value; Sun runs 
 out of the app (Gen 1–5 runs get `<cache>/upr-work/<id>` the same way – two runs on one game, the wizard's check during a
 build, no longer take each other's unpacked files). UPR writes the `.cxi` with
 `RandomAccessFile("rw")`, which doesn't truncate, so the build always deletes the target first (it may be a hard link
-to the library's game). Rebuild the bridge after changing it:
+to the library's game). Gen 6 always loads through the bridge's `FollowGen6`: UPR only fixes Rayquaza's scripted static
+in Omega Ruby/Alpha Sapphire, so `keepCaveOfOrigin` keeps the Cave of Origin's legendary (Groudon / Kyogre – another
+Pokémon there gives a black screen, #89) and every other static is randomized. Rebuild the bridge after changing it:
 `javac --release 8 -cp tools/upr/PokeRandoZX.jar:tools/upr-bridge -d tools/upr-bridge tools/upr-bridge/SoulLinkBridge.java tools/upr-bridge/TmFollow.java tools/upr-bridge/com/dabomstew/pkrandom/SysConstants.java`.
 Determinism: Sun built byte-identical with Temurin 17, OpenJDK 21 and 27 ("Nuzlocke hard mode" and "Chaos"); the Gen 6/7
 handlers' only enum-keyed map iteration is the weakness-berry table behind `Effectiveness.against`, already fixed.

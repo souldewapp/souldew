@@ -669,7 +669,7 @@ function showError(text, code = null) {
 // the stream ended after 1.5 s while the game ran on, so the page said "stopped". Now: a stream that ends while the host
 // runs is opened again (the server keeps the game a few seconds for that); a stream that delivers no picture for
 // NO_PICTURE_MS – or keeps breaking – goes over the pull fallback (short complete responses, lib/hoststream.mjs); if no
-// picture comes that way either, the player is told what usually causes it. Every open and end goes to "Save
+// picture comes that way either, the player is told what can cause it (tellNoPicture). Every open and end goes to "Save
 // diagnostics" (emu-stream), with the WebSocket's close code and reason; the server keeps its side (status().streams).
 const STREAM = { noPictureMs: 15000, reopenMax: 4, reopenWindowMs: 60000, reopenDelayMs: 250 };
 const stream = { reader: null, kind: null, transport: null, opens: 0, reopens: [], openedAt: 0, framesAtOpen: 0, switching: false, warned: false };
@@ -712,12 +712,15 @@ function watchPicture() {
   tellNoPicture();
 }
 
-/** Nothing arrives over either way: what usually causes it, over the game and in a toast (once). */
+/**
+ * Nothing arrives over either way: what usually causes it, over the game and in a toast (once) – the game file first
+ * (not decrypted, a .cia), then the renderer and the graphics driver, security software (ticket #77) last.
+ */
 function tellNoPicture() {
   if (stream.warned) return;
   stream.warned = true;
   streamDiag('noPicture', { ms: Date.now() - stream.since, next: 'told' });
-  const text = t('ctr.noPicture', 'No picture is reaching souldew from the 3DS game. Security software with “web protection” or “HTTPS scanning” can block souldew’s connection on this computer – add an exception for souldew there, then start the game again.');
+  const text = t('ctr.noPicture', 'No picture is reaching souldew from the 3DS game. First check the game file: the built-in player needs a decrypted .3ds, .cci or .cxi (a .cia plays only in Azahar). If it’s fine, try another renderer in Settings › About › 3DS renderer (Software or Vulkan) and update your graphics driver. Security software with “HTTPS scanning” can also block souldew – add an exception for souldew there.');
   const w = document.getElementById('wait');
   if (w) w.textContent = text;
   post({ type: 'emu-nopicture', message: text, kind: stream.kind, opens: stream.opens });
