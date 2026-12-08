@@ -52,9 +52,9 @@ test('usage ask: the dialog – yes is the highlighted, focused button, no a rea
   assert.match(src, /yes\.current\?\.focus\(\)/);
   const app = readFileSync(new URL('../web/app.mjs', import.meta.url), 'utf8');
   assert.match(app, /onClose=\$\{\(\) => answerUsage\(usageDismissPatch\(/, 'closing posts a dismissal, never an answer');
-  // the onboarding no longer posts the switch (that would count as an answer "no" and skip the question)
+  // since 3.3.1 the welcome tour shows the switch (on by default) next to "playing now"
   const onb = readFileSync(new URL('../web/views/onboarding.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(onb, /usageCount/);
+  assert.match(onb, /useState\(cfg\.usageCount !== false\)/);
   // all five languages have the texts
   for (const lang of ['en', 'de', 'es', 'fr', 'it']) {
     const d = JSON.parse(readFileSync(new URL(`../web/i18n/${lang}.json`, import.meta.url), 'utf8'));

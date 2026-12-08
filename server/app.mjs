@@ -599,13 +599,13 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
   // applies at once. Only the app itself (electron/main.mjs, `npm start`) passes `discord` – a test or a script that starts
   // this server never touches the Discord app of the computer it runs on.
   const discordRpc = discordActivity({ enabled: () => loadConfig().discordActivity !== false, allowed: discord === true, env });
-  // the anonymous daily usage ping (server/lib/usage.mjs) – its own opt-in switch (config.usageCount, § 25 TDDDG: off
-  // unless switched on, also for installs from before); only a packaged app (or a test's mock bot) sends. Off: the local
-  // record of usage days is deleted, at start and the moment it is switched off.
+  // the anonymous daily usage ping (server/lib/usage.mjs) – its own switch (config.usageCount: on unless switched off;
+  // a "No thanks" to the old question stored false and stays off); only a packaged app (or a test's mock bot) sends. Off:
+  // the local record of usage days is deleted, at start and the moment it is switched off.
   const USAGE_FILE = join(dirname(CONFIG_PATH), 'usage.json');
-  const usagePing = createUsage({ enabled: () => loadConfig().usageCount === true, allowed: packaged || !!env.SOULDEW_LIVE_URL, env,
+  const usagePing = createUsage({ enabled: () => loadConfig().usageCount !== false, allowed: packaged || !!env.SOULDEW_LIVE_URL, env,
     file: USAGE_FILE, configPath: CONFIG_PATH });
-  if (loadConfig().usageCount !== true) forgetUsage(USAGE_FILE);
+  if (loadConfig().usageCount === false) forgetUsage(USAGE_FILE);
   usagePing.start();
   const live = new LiveBridge(emit);
   // 3DS in souldew's own player (server/lib/ctr.mjs): one game at a time
@@ -1183,8 +1183,8 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
         // the play view's card layouts per screen arrangement (shared/playlayouts.mjs, web/views/playzones.mjs)
         playLayouts: cleanPlayLayouts(config.playLayouts),
         presence: config.presence !== false,
-        // Settings › Online › "Daily usage statistics" (server/lib/usage.mjs): an opt-in – off unless switched on
-        usageCount: config.usageCount === true,
+        // Settings › Online › "Daily usage statistics" (server/lib/usage.mjs): on unless switched off
+        usageCount: config.usageCount !== false,
         // the one-time "Help us count souldew players?" question (shared/usageask.mjs): answered yet, closed how often
         usageAsk: cleanUsageAsk(config.usageAsk),
         // Settings › Online › Discord: "Show what I'm playing on Discord" and its "Show the area" (both on unless switched off)
@@ -1272,7 +1272,7 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     if ('gbLook' in allowed && !GB_LOOKS.includes(allowed.gbLook)) delete allowed.gbLook; // Game Boy games: original / GBC colours
     if ('padNav' in allowed) allowed.padNav = allowed.padNav !== false; // controller navigation (web/lib/padnav.mjs): on unless switched off
     if ('presence' in allowed) allowed.presence = allowed.presence !== false; // the anonymous "playing now" count: on unless switched off
-    if ('usageCount' in allowed) allowed.usageCount = allowed.usageCount === true; // the daily usage count: off unless switched on (opt-in)
+    if ('usageCount' in allowed) allowed.usageCount = allowed.usageCount !== false; // the daily usage count: on unless switched off
     // its one-time question (shared/usageask.mjs): an answer stays an answer; flipping the switch (Settings) is an answer too
     if ('usageAsk' in allowed || 'usageCount' in allowed) {
       const was = cleanUsageAsk(loadConfig().usageAsk);

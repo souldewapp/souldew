@@ -5834,7 +5834,7 @@
   "set.discordAreaHint": "Wo du im Spiel bist, etwa „Route 104“.",
   "set.presenceHint3": "Nur während ein Spiel läuft: System, Modus (Solo, Nuzlocke, SoulLink oder Zusammen spielen) und App-Version mit einer Zufalls-ID, für die Spielerzahl im souldew-Discord – kein Name, kein Spiel, keine IP gespeichert, keine bleibende ID.",
   "set.usageCount": "Bei der anonymen täglichen Nutzungsstatistik helfen",
-  "set.usageCountHint": "Aus, bis du es einschaltest. Einmal am Tag: „souldew wurde heute benutzt“ mit Version, System, Woche der ersten Nutzung und an wie vielen der letzten Tage es lief – für die Statistik des Teams. Um diese Tage zu zählen, speichert souldew eine kleine Liste mit Daten auf diesem Computer; Ausschalten löscht sie. Kein Name, kein Spiel, keine IP gespeichert, keine bleibende ID.",
+  "set.usageCountHint": "An, bis du es ausschaltest. Einmal am Tag: „souldew wurde heute benutzt“ mit Version, System, Woche der ersten Nutzung und an wie vielen der letzten Tage es lief – für die Statistik des Teams. Um diese Tage zu zählen, speichert souldew eine kleine Liste mit Daten auf diesem Computer; Ausschalten löscht sie. Kein Name, kein Spiel, keine IP gespeichert, keine bleibende ID.",
   "hub.lb.youngTitle": "Bevor du mitmachst",
   "hub.lb.youngStrangers": "Du spielst mit Leuten, die du vielleicht nicht kennst.",
   "hub.lb.youngPrivate": "Gib nie persönliche Daten oder Kontakte weiter – echter Name, Schule, Adresse, Handynummer, andere Apps.",

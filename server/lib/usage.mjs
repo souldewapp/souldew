@@ -2,9 +2,9 @@
 // and systems, and whether they come back – for the team's stats page – without any id for the install.
 //
 // Once a day (the first time the app runs that day, then nothing more that day) and only while Settings › Online ›
-// "Daily usage statistics" is on – an opt-in (config.usageCount === true; off by default, also for installs from before
-// it had its own switch): the file below is stored on this computer and its days leave it as counts, so it needs consent
-// (§ 25(1) TDDDG). Then the local server sends the bot one small JSON:
+// "Daily usage statistics" is on – on unless switched off (config.usageCount !== false, since 3.3.1; an install that
+// switched it off or answered the 3.3.0 question "No thanks" has false stored and stays off). Then the local server
+// sends the bot one small JSON:
 //   POST <the bot>/usage { day_id, v, os, arch, first_week, active7, active28, new }
 //   day_id      16 random bytes, made for this day only, kept in memory only (a retry the same day isn't counted twice)
 //   v           the app version · os mac | win | linux · arch x64 | arm64
@@ -15,7 +15,7 @@
 //               those make the retention table; an older install's first week is a guess (from its config file)
 // What it needs to know for that stays on this computer, in usage.json next to config.json: the first-use date and the
 // dates (no times) souldew was used in the last 28 days. Nothing is recorded while the switch is off, and switching it
-// off (or never switching it on) deletes the file (`forgetUsage`). Offline, or when
+// off deletes the file (`forgetUsage`). Offline, or when
 // the bot can't be reached: nothing happens (the next hour tries again; no queue, no log line).
 // Only a packaged app sends (a development or test server never reaches the real bot; SOULDEW_LIVE_URL points a test at
 // a mock).

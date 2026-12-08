@@ -3,7 +3,7 @@
 // sid/system/mode/version sent, silent when offline – and the /api/presence route against a mock bot (never the real one).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
@@ -248,22 +248,25 @@ test('route: /api/presence forwards while on, the setting shows in the status, s
   assert.equal((await call('POST', '/api/presence', { system: 'gba', mode: 'junk' })).body.sent, false);
 });
 
-test('the daily usage count is an opt-in (§ 25 TDDDG): off for an existing install, its old record deleted at start, deleted again when switched off', async () => {
+test('the daily usage count is on unless switched off (3.3.1): on for an install that never chose, off stays off, its record deleted when switched off', async () => {
   await starting;
   const file = USAGE_FILE;
-  assert.equal((await call('GET', '/api/status')).body.config.usageCount, false, 'off unless switched on – also with "playing now" on');
-  assert.equal(existsSync(file), false, 'the record an earlier version kept without consent is gone after the start');
+  // an install that never chose: no usageCount in its config (the config file persists between test runs – clear it)
+  const cfg = existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) : {};
+  delete cfg.usageCount;
+  writeFileSync(CONFIG_PATH, JSON.stringify(cfg));
+  assert.equal((await call('GET', '/api/status')).body.config.usageCount, true, 'on unless switched off');
   await call('POST', '/api/config', { usageCount: 'yes' });
-  assert.equal((await call('GET', '/api/status')).body.config.usageCount, false, 'only a real true switches it on');
-  await call('POST', '/api/config', { usageCount: true });
-  assert.equal((await call('GET', '/api/status')).body.config.usageCount, true);
+  assert.equal((await call('GET', '/api/status')).body.config.usageCount, true, 'anything but a real false keeps it on');
   writeFileSync(file, JSON.stringify({ firstUse: '2026-11-22', days: ['2026-11-22'] })); // (what a ping would keep)
   await call('POST', '/api/config', { usageCount: false });
   assert.equal((await call('GET', '/api/status')).body.config.usageCount, false);
   assert.equal(existsSync(file), false, 'switched off: the dates on this computer are deleted at once');
   await call('POST', '/api/config', { presence: false });
   await call('POST', '/api/config', { presence: true });
-  assert.equal((await call('GET', '/api/status')).body.config.usageCount, false, 'the "playing now" switch no longer touches it');
+  assert.equal((await call('GET', '/api/status')).body.config.usageCount, false, 'the "playing now" switch doesn’t touch it – off stays off');
+  await call('POST', '/api/config', { usageCount: true });
+  assert.equal((await call('GET', '/api/status')).body.config.usageCount, true);
 });
 
 test('the one-time usage question: closing is stored as a dismissal, an answer stays, the switch counts as an answer', async () => {

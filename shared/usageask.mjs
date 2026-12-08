@@ -1,3 +1,6 @@
+// Since 3.3.1 the daily usage count is on unless switched off, so this question no longer comes up by itself (usageAskDue
+// is false while status.config.usageCount is true); it stays for the manual event and older stored answers.
+//
 // "Help count how many people use souldew?" (web/views/usageask.mjs): the one-time question for the anonymous daily usage
 // statistics (server/lib/usage.mjs). Since 3.2.0 that count is an opt-in (§ 25(1) TDDDG: it keeps a list of dates on the
 // computer), off by default – almost nobody found the switch in Settings, so the team's numbers broke off. Owner,
