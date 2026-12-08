@@ -1505,6 +1505,7 @@
   "play.screenshotFailed": "Impossible de faire la capture d’écran",
   "play.slower": "Plus lent",
   "play.speedMax": "Max",
+  "play.speedTopMax": "{set} · max",
   "play.speedReach": "▶▶ {set} – cet ordinateur atteint en général ≈{n}× dans ce jeu",
   "play.speedSet": "réglé : {set}",
   "play.speedStepDown": "{set}× est trop pour cet ordinateur ici – maintenant {n}× stable",

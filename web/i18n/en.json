@@ -4091,6 +4091,7 @@
   "play.slower": "Slower",
   "play.smooth3ds": "Smooth picture",
   "play.speedMax": "Max",
+  "play.speedTopMax": "{set} · max",
   "play.speedReach": "▶▶ {set} – this computer usually manages ≈{n}× in this game",
   "play.speedSet": "set: {set}",
   "play.speedStepDown": "{set}× is too much for this computer here – steady {n}× now",
