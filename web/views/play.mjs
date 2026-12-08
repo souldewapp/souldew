@@ -43,7 +43,7 @@ import { LaunchStage, insertCover } from './launchstage.mjs';
 import { CartInsert } from './cartinsert.mjs';
 import { launchConfig, launchRightsNow } from '../lib/handheld/look.mjs';
 import { play as playCue } from '../lib/sound.mjs';
-import { addSample, typicalReach, offeredSteps, beyondReach, HELD } from '../lib/reach.mjs';
+import { addSample, typicalReach, offeredSteps, beyondReach, topIsMax, HELD } from '../lib/reach.mjs';
 import { SlowWatch, slowTips } from '../lib/slowdown.mjs';
 import { FfScaleWatch } from '../lib/ffhint.mjs';
 import { MissedTracker, openQuestions, queueQuestions, dropQuestion, missedWait, RECHECK_READS } from '../lib/missed.mjs';
@@ -576,10 +576,12 @@ export function GameSession({ session, mode }) {
     flash.timer = setTimeout(() => setOsd(null), ms);
   }, []);
 
+  // a step's label – the highest one offered says "max" when it plays as fast as this computer manages (lib/reach.mjs)
+  const stepText = (s) => (topIsMax(stepsRef.current, s, reachRef.current) ? t('play.speedTopMax', '{set} · max', { set: speedText(s) }) : speedText(s));
   // "▶▶ 4×" – and when this computer usually can't get there in this game, what it does get to
   const turboFlash = (s) => (beyondReach(s, reachRef.current)
-    ? flash(t('play.speedReach', '▶▶ {set} – this computer usually manages ≈{n}× in this game', { set: speedText(s), n: reachRef.current }), 2500)
-    : flash(`▶▶ ${speedText(s)}`));
+    ? flash(t('play.speedReach', '▶▶ {set} – this computer usually manages ≈{n}× in this game', { set: stepText(s), n: reachRef.current }), 2500)
+    : flash(`▶▶ ${stepText(s)}`));
   const setSpeedRef = useRef(null);
   const setSpeed = useCallback((s) => {
     speedRef.current = s; // quick repeated clicks build on each other
@@ -2144,7 +2146,7 @@ ${!target.link && html`          ${btn(paused ? 'resume' : 'pause', t('keys.paus
           <span class="sep"></span>
           <button class="btn icon" title=${t('play.slower', 'Slower') + hint('slower')} aria-label=${t('play.slower', 'Slower')} onClick=${actions.slower}><span aria-hidden="true">–</span></button>
           <span class=${`speed ${realSpeed ? 'behind' : ''}`} aria-live="polite"
-            title=${realSpeed ? t('play.realSpeedOf', 'Set to {set} – your computer manages about {n}× in this scene', { set: speedText(speed), n: realSpeed }) : ''}>${realSpeed ? `≈${realSpeed}×` : speedText(speed)}${realSpeed ? html`<small class="speed-real">${t('play.speedSet', 'set: {set}', { set: speedText(speed) })}</small>` : ''}</span>
+            title=${realSpeed ? t('play.realSpeedOf', 'Set to {set} – your computer manages about {n}× in this scene', { set: stepText(speed), n: realSpeed }) : ''}>${realSpeed ? `≈${realSpeed}×` : stepText(speed)}${realSpeed ? html`<small class="speed-real">${t('play.speedSet', 'set: {set}', { set: stepText(speed) })}</small>` : ''}</span>
           ${btn('fast', t('play.faster', 'Faster') + hint('faster'), actions.faster)}
           <span class="sep"></span>
           ${btn('save', t('states.quicksave', 'Quick save to slot {n}', { n: sel }) + hint('quicksave'), () => actions.quicksave())}

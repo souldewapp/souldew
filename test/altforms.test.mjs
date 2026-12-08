@@ -277,8 +277,9 @@ test('(a) Alolan forms count as their evolution line for the dupes clause (the c
   const rd = { familyRoot: (id) => (id === 38 ? 37 : id) };
   R.applySnapshot(d, SM, 7, 'p1', { source: 'live', party: [pk6({ pid: 0x11, species: 722, met: 8 })] });
   const alolan = pk6({ pid: 0x44, species: 37, form: 1, met: 20 });
-  assert.deepEqual(R.applySnapshot(d, SM, 7, 'p1', { source: 'live', party: [pk6({ pid: 0x11, species: 722, met: 8 }), alolan] }, { rd }).newCatches, ['m7-20']);
-  const kanto = pk6({ pid: 0x55, species: 38, form: 0, met: 22 });
+  // (20 is a part of Hau'oli City – filed under its first id, 18: run.mjs samePlace)
+  assert.deepEqual(R.applySnapshot(d, SM, 7, 'p1', { source: 'live', party: [pk6({ pid: 0x11, species: 722, met: 8 }), alolan] }, { rd }).newCatches, ['m7-18']);
+  const kanto = pk6({ pid: 0x55, species: 38, form: 0, met: 26 });
   const r = R.applySnapshot(d, SM, 7, 'p1', { source: 'live', party: [pk6({ pid: 0x11, species: 722, met: 8 }), alolan, kanto] }, { rd });
   assert.equal(r.inbox[0]?.reason, 'dupe', 'a Ninetales after an Alolan Vulpix is the same line');
 });
