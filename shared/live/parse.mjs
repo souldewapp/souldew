@@ -85,6 +85,8 @@ export function gameLang(gameId) {
  * the English entry as a relative of its own (`id` "gold_us~de", `lang`, `confirm: 'lang'`) – read only with the
  * addresses its own code confirms (shared/live/romwram.mjs gbLiveEntry). A Gen 1 cart, whose header doesn't name its
  * language (the German Red is "POKEMON RED" too), with a global checksum other than the English one's: `confirm: 'rom'`.
+ * A cart whose code after the title's first 11 letters names it (`languageCodes` – the German Yellow, "POKEMON YEL" +
+ * APSD): that language, whatever else the header says.
  */
 function findGbEntry(games, header, code, title, codesOf) {
   const lang = header.lang ? String(header.lang).toLowerCase() : '';
@@ -94,11 +96,16 @@ function findGbEntry(games, header, code, title, codesOf) {
   // (a Game Boy Color-enhanced cart without a manufacturer code: its title runs on into the four bytes identifyRom reads as
   // one – Yellow's "POKEMON YELLOW" with the CGB flag reads as "POKEMON YEL" and "LOW")
   const long = title.length === 11 ? title + code : title;
-  const g = byCode || gbs.find((x) => x.match?.title && title && long.startsWith(String(x.match.title).toUpperCase()));
+  // (a cart of another language whose header puts a manufacturer code after the title's first 11 letters – the German
+  // Yellow's "POKEMON YEL" + APSD, #101: `languageCodes` of the entry it is in another language)
+  const byLangCode = !byCode && title.length === 11 && code.length === 4
+    ? gbs.find((x) => x.match?.languageCodes?.[code] && String(x.match.title || '').toUpperCase().startsWith(title)) : null;
+  const g = byCode || byLangCode || gbs.find((x) => x.match?.title && title && long.startsWith(String(x.match.title).toUpperCase()));
   if (!g) return null;
   const own = String(g.language || 'en');
-  const codeLang = !byCode && code.length === 4 && g.match?.manufacturerCode ? GB_CODE_LANG[code[3]] || code[3].toLowerCase() : null;
-  const foreign = lang && lang !== own ? lang : codeLang && codeLang !== own ? codeLang : null;
+  const codeLang = byLangCode ? byLangCode.match.languageCodes[code]
+    : !byCode && code.length === 4 && g.match?.manufacturerCode ? GB_CODE_LANG[code[3]] || code[3].toLowerCase() : null;
+  const foreign = byLangCode ? codeLang : lang && lang !== own ? lang : codeLang && codeLang !== own ? codeLang : null;
   if (foreign) return { ...g, id: `${g.id}~${foreign}`, lang: foreign, confirm: 'lang' };
   const sums = [].concat(g.match?.globalChecksum || []).map(hex);
   if (!byCode && sums.length && Number.isInteger(header.checksum) && !sums.includes(header.checksum)) return { ...g, confirm: 'rom' };

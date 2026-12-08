@@ -49,8 +49,10 @@ test('findEntry, Game Boy: another language is a relative of the English entry t
   assert.deepEqual([odd.id, odd.confirm], ['red_us', 'rom']);
   assert.equal(findEntry(TABLE, { platform: 'gb', title: 'POKEMON RED', region: 1, checksum: 0x91e6 }).confirm, undefined, 'the English Red');
   assert.equal(findEntry(TABLE, { platform: 'gbc', title: 'POKEMON YEL', code: 'LOW', region: 1, checksum: 0x047c }).id, 'yellow_us');
-  // German Yellow names itself (POKEMON YELAPSD): no entry
-  assert.equal(findEntry(TABLE, { platform: 'gbc', title: 'POKEMON YEL', code: 'APSD' }), null);
+  // German Yellow names itself (POKEMON YELAPSD, #101): Yellow in German, to be confirmed by its code (see below)
+  assert.deepEqual(['id', 'lang', 'confirm'].map((k) => findEntry(TABLE, { platform: 'gbc', title: 'POKEMON YEL', code: 'APSD' })[k]), ['yellow_us~de', 'de', 'lang']);
+  // another manufacturer code after "POKEMON YEL" isn't taken for a language
+  assert.equal(findEntry(TABLE, { platform: 'gbc', title: 'POKEMON YEL', code: 'APSX' }), null);
   // a caller that knows only code and title: as before
   assert.equal(findEntry(TABLE, { platform: 'gb', title: 'POKEMON RED' }).id, 'red_us');
   // the catalog's language of a game id
@@ -164,6 +166,24 @@ test('gbLiveEntry: the entry the live readers use for a Game Boy game, from the 
   // Gen 3+: untouched
   const em = findEntry(TABLE, { platform: 'gba', code: 'BPEE' });
   assert.equal(gbLiveEntry(em, null, TABLE).entry, em);
+});
+
+// #101: the German Yellow ("POKEMON YEL" + APSD, Game Boy Color) found no entry – no live reading at all. It is read like
+// the German Red: with the US Yellow's addresses only where its own code confirms them, else not at all (as before).
+test('German Yellow (APSD): the US Yellow\'s layout where its code confirms it – by the header alone or with the catalog\'s language', () => {
+  const m = MAPS.games.yellow_us;
+  for (const lang of [undefined, 'de', 'fr']) {
+    const header = { system: 'gbc', code: 'APSD', title: 'POKEMON YEL', region: 1, checksum: 0x1234, ...(lang ? { lang } : {}) };
+    const e = findEntry(TABLE, { platform: 'gbc', ...header });
+    assert.deepEqual([e.id, e.lang, e.confirm], ['yellow_us~de', 'de', 'lang'], `the code says German (catalog: ${lang})`);
+    assert.deepEqual(gbLiveEntry(e, { header, vanilla: true }, TABLE), { entry: null, why: 'unconfirmed' }, 'no gbCheck: nothing read');
+    assert.deepEqual(gbLiveEntry(e, { header, vanilla: true, gbCheck: gbConfirm(new Uint8Array(0x10000), e, m) }, TABLE), { entry: null, why: 'unconfirmed' }, 'code that doesn\'t name them');
+    const got = gbLiveEntry(e, { header, vanilla: true, gbCheck: gbConfirm(fakeRom(e, m, 0), e, m) }, TABLE).entry;
+    assert.equal(got.id, 'yellow_us~de');
+    assert.equal(got.partyCountAddr, TABLE.games.find((g) => g.id === 'yellow_us').partyCountAddr);
+    assert.equal(got.wram.confirmed, true);
+    assert.deepEqual(cheatsFor(got), [], 'no cheats: its bag isn\'t known');
+  }
 });
 
 test('no cheats in a Game Boy cart of another language or one that isn\'t the English: its bag isn\'t known', () => {

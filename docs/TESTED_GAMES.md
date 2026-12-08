@@ -340,7 +340,8 @@ them. The tests do the same with made-up ROM tables for every reader (test/locat
 
 **Not checked in a running game (no ROMs at hand):** the German, French, Italian, Spanish and Japanese Game Boy games
 (their map tables are found by structure – in the English ROMs exactly where pret's symbols put them; German Yellow
-"POKEMON YELAPSD" and Japanese Green have no memory-table entry at all), German Ruby/Sapphire/Emerald/FireRed/LeafGreen
+"POKEMON YELAPSD" is read with the US Yellow's addresses where its code confirms them – #101, checked against the US
+Yellow's code only; Japanese Green has no memory-table entry at all), German Ruby/Sapphire/Emerald/FireRed/LeafGreen
 in this round (the check against the ROM's maps is new), every non-English DS game (German HeartGold, Platinum,
 Black/White, Black 2/White 2 …: whether their main pointer and the module params pointer lead where the English ones
 do – if not, the copy is searched for, and Gen 4 waits for the party reader), Yellow, Gold, Blue, Diamond, HeartGold,
