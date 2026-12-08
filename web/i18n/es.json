@@ -372,6 +372,7 @@
   "err.ctrEncrypted": "Este archivo de juego de 3DS está cifrado. souldew y Azahar solo ejecutan copias descifradas de tus propios juegos (.3ds, .cci o .cxi), y el randomizer también necesita una copia descifrada – souldew no descifra juegos.",
   "err.ctrEnded": "El juego de 3DS se ha detenido",
   "err.ctrInArchive": "Primero descomprime el juego de 3DS en la biblioteca",
+  "err.ctrCia": "El reproductor 3DS integrado de souldew no puede iniciar un archivo .cia – se instala, no se inicia. Juégalo en Azahar: elige allí Archivo › Instalar CIA… y luego inicia el juego desde la lista de Azahar. Los datos en directo funcionan igual.",
   "err.ctrMissing": "Falta la parte de 3DS de souldew – reinstala souldew o juega a los juegos de 3DS en Azahar (Ajustes › Juegos)",
   "err.ctrNoPatch": "Los juegos de Nintendo 3DS no se pueden parchear aquí",
   "err.emptyFile": "Archivo vacío",

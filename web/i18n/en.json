@@ -1072,6 +1072,7 @@
   "err.confirmMissing": "Please confirm first",
   "err.coverTooLarge": "Picture too large (4 MB at most)",
   "err.coverType": "Only PNG, JPEG or WebP pictures",
+  "err.ctrCia": "A .cia file can’t be started in souldew’s built-in 3DS player – it is installed, not started. Play it in Azahar: choose File › Install CIA… there, then start the game from Azahar’s list. Live data works the same.",
   "err.ctrEncrypted": "This 3DS game file is encrypted. souldew and Azahar only play decrypted copies of your own games (.3ds, .cci or .cxi), and the randomizer needs a decrypted copy too – souldew doesn’t decrypt games.",
   "err.ctrEnded": "The 3DS game has stopped",
   "err.ctrInArchive": "Unpack the 3DS game from its archive into the library first",

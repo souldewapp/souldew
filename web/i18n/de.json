@@ -372,6 +372,7 @@
   "err.ctrEncrypted": "Diese 3DS-Spieldatei ist verschlüsselt. souldew und Azahar spielen nur entschlüsselte Kopien deiner eigenen Spiele (.3ds, .cci oder .cxi), und auch der Randomizer braucht eine entschlüsselte Kopie – souldew entschlüsselt keine Spiele.",
   "err.ctrEnded": "Das 3DS-Spiel wurde beendet",
   "err.ctrInArchive": "Entpacke das 3DS-Spiel zuerst aus dem Archiv in die Bibliothek",
+  "err.ctrCia": "Eine .cia-Datei kann souldews eingebauter 3DS-Player nicht starten – sie wird installiert, nicht gestartet. Spiele sie in Azahar: Wähle dort Datei › CIA installieren… und starte das Spiel dann aus Azahars Liste. Live-Daten funktionieren genauso.",
   "err.ctrMissing": "Der 3DS-Teil von souldew fehlt – installiere souldew neu oder spiele 3DS-Spiele in Azahar (Einstellungen › Spiele)",
   "err.ctrNoPatch": "Nintendo-3DS-Spiele lassen sich hier nicht patchen",
   "err.emptyFile": "Leere Datei",

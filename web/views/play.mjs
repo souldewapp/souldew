@@ -11,6 +11,7 @@ import { gameById, gameTitle, speciesName, hackById, itemName, moveName, pokeapi
 import { players as getPlayers, live, othersOf, runMode, runSection, runStateId, isTogether, togetherGames, missedQuestion, openAreas, markMissed, locationChoices, areaForCatch, genOfRun, profileOf, rules as getRules, logCheat, logWagerPaid, slotsOf, levelCap, pairState, areaName, dupeOf, areaForPlace, encounter, beforeBalls } from '../lib/run.mjs';
 import { findEntry, readLiveParty, readLiveBattle, playerBattle, withBattleHp, confirmFaints, inBattleFlag, LiveTables, expandedEntry, battleEndUnsure, gameLang } from '/shared/live/parse.mjs';
 import { systemGeneration } from '/shared/romid.mjs';
+import { ctrInstallOnly } from '/shared/ctr.mjs';
 import { applyCheat, cheatsFor, cheatBlock, cheatAllowed, bagLayoutKey, CHEATS, readBalls, zCrystals, locateCtrBag, moneyMax } from '/shared/live/cheats.mjs';
 import { CheatMenu, cheatConfirmText, cheatDoneText, cheatFailText } from './cheatmenu.mjs';
 import { DeathReveal, effectiveSpeed } from '../lib/reveal.mjs';
@@ -179,8 +180,9 @@ export function PlayView() {
   }
   if (target.error) return html`<${PlayHome} />`;
   // 3DS: souldew's own player when its 3DS part is there (and Azahar isn't chosen in Settings), else Azahar on its own
-  // (ticket #72: no Vulkan on this computer – the page says why, instead of opening Azahar without a word)
-  if (target.system === '3ds' && (!status?.ctr?.ok || status?.config?.emulatorFor?.['3ds'] === 'azahar')) {
+  // (ticket #72: no Vulkan on this computer – the page says why, instead of opening Azahar without a word). A .cia is
+  // installed in Azahar, the built-in player can't start it: Azahar for it, with how to install it (ext.ciaText).
+  if (target.system === '3ds' && (!status?.ctr?.ok || status?.config?.emulatorFor?.['3ds'] === 'azahar' || ctrInstallOnly(target.rom))) {
     return html`<${ExternalPlay} target=${target} emu="azahar" noVulkan=${status?.ctr?.missing === 'vulkan' && status?.config?.emulatorFor?.['3ds'] !== 'azahar'} />`;
   }
   const choice = status?.config?.emulatorFor?.[target.system] || 'builtin';
@@ -2781,7 +2783,7 @@ function ExternalPlay({ target, emu, noVulkan = false }) {
   }, [isRun, manifest?.id]);
   if (!e) return null;
   if (!e.installed) return html`<${InstallEmulator} target=${target} emu=${emu} noVulkan=${noVulkan} />`;
-  const cia = /\.z?cia(?:$|&)/i.test(decodeURIComponent(target.rom || '')); // installed in Azahar, not started from the file
+  const cia = ctrInstallOnly(target.rom); // installed in Azahar, not started from the file
   return html`<div class="stack-l">
     <div class="topbar"><h1>${target.label}</h1></div>
     ${noVulkan && html`<${NoVulkanNote} />`}

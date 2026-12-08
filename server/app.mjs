@@ -40,6 +40,7 @@ import { AzaharBridge, enableRpc } from './lib/azahar.mjs';
 import { CtrSessions, ctrTools, saveStamp, ctrInventory, redactHome, ctrEncrypted, ctrFileReport, saveDirFor } from './lib/ctr.mjs';
 import { prepareUpdate, updateStamp } from './lib/ctrupdate.mjs';
 import { pickUpdate } from '../shared/ctr/update.mjs';
+import { ctrInstallOnly } from '../shared/ctr.mjs';
 import { pickRenderer, validRenderer, gpuKey, memoKey, remember, validScale, scaleFor } from './lib/ctrrenderer.mjs';
 import { NativeSessions, nativeTools, NATIVE_CORES, linkTool, MAX_SAVE, MAX_STATE, GB_LOOKS, gbModel, nativeCoreId, ENGINE_SYSTEMS, hardCapSeatPatch } from './lib/native.mjs';
 import { LINK_SYSTEMS, MAX_LINK_SEATS, sameLinkSystem, linkUnavailable } from '../shared/link.mjs';
@@ -2019,6 +2020,9 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     if (!tools.ok) throw httpError(409, 'The 3DS part of souldew is missing', 'ctrMissing');
     if (typeof key !== 'string' || !key || key.length > 600) throw httpError(400, 'Invalid save key', 'badKey');
     const romPath = romPathFromUrl(rom);
+    // a .cia (shared/ctr.mjs CTR_BOOTABLE): installed in Azahar, the built-in player can't start it – say so instead of
+    // a game that never shows a picture (the play view sends it to Azahar already)
+    if (ctrInstallOnly(romPath)) throw httpError(409, 'A .cia file is installed in Azahar, not started – play it in Azahar', 'ctrCia');
     // what the file is (size, header, its own hashes – server/lib/ctrcheck.mjs): checked before the game starts, and
     // kept for "Save diagnostics"
     const file = ctrFileReport(romPath);
