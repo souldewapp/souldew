@@ -1,7 +1,9 @@
 // "Play together" (shared/playtogether.mjs): the new-run page, the join step and the board of a run in mode
 // 'together' – 2–4 players in their own normal games, linked for trades, battles, Shared World and raids, without a
 // challenge. It lives in the SoulLink section (route `soullink`): `?together` starts one (with `&rom=` a library game),
-// a Play together's `?run=` shows TogetherBoard instead of the SoulLink board.
+// a Play together's `?run=` shows TogetherBoard instead of the SoulLink board. The randomizer step is the New SoulLink's
+// (views/randomizer.mjs): off by default; on, every player's game is randomized with the host's settings and their
+// seat's seed, and plays a save of its own (shared/playtogether.mjs › save model).
 import { html, useState } from '/vendor/htm-preact.mjs';
 import { useApp, Led } from '../lib/ui.mjs';
 import { Icon } from '../lib/icons.mjs';
@@ -10,10 +12,11 @@ import { api } from '../lib/api.mjs';
 import { buildLogText } from '../lib/errors.mjs';
 import { gameById, gameTitle, hackById } from '../lib/data.mjs';
 import { ALL_SLOTS, slotsOf, defaultRunName } from '/shared/slots.mjs';
-import { numberedName } from '/shared/restart.mjs';
+import { numberedName, sharedSeedOf } from '/shared/restart.mjs';
+import { PRESETS, localizeRandomizer, sameSettings, buildValues, valuesForGame } from '/shared/randomizer-options.mjs';
 import { togetherDefaults, rulesWithDefaults } from '/shared/rules.mjs';
 import { hostSlotOf } from '/shared/hostrules.mjs';
-import { gameInfo, linkWith, linkPairs, togetherRomBlock } from '/shared/playtogether.mjs';
+import { gameInfo, linkWith, linkPairs, togetherRomBlock, togetherWorld, joinRandoBlock } from '/shared/playtogether.mjs';
 import {
   live, players as getPlayers, rules as getRules, togetherGames, canEditRules, allowedRulesPatch, logRulesChange, feedList, feed, feedText, joinNames,
 } from '../lib/run.mjs';
@@ -25,6 +28,7 @@ import { RpsStart } from './rps.mjs';
 import { RaidStart } from './raid.mjs';
 import { TogetherChoices, HostRulesNote } from './nuzrules.mjs';
 import { InviteBody, playTimeText, FilesMenu } from './board.mjs';
+import { RandomizerStep, useRandomizer, useRomInspect, inspectText, CheckAgain, presetSummary } from './randomizer.mjs';
 
 const SYSTEM_NAME = { gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', nds: 'Nintendo DS' };
 const newProgressId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -37,6 +41,12 @@ export function romChoice(r) {
   const title = hack ? hack.name : r.customHack || (g ? gameTitle(g) : r.title || r.name);
   const game = { id: rootOf(r.gameId), system: r.system, code: r.code, title: r.title, hackId: r.hackId || null, hackName: !r.hackId && r.customHack ? r.customHack : undefined };
   return { rom: r, title, info: gameInfo(game, g ? gameById(rootOf(r.gameId)) : null), game, block: togetherRomBlock(r) };
+}
+
+/** A library ROM's hack as the catalog knows it, and whether the randomizer can't handle it (catalog `uprCompatible`). */
+function hackOf(rom) {
+  const hack = rom?.hackId ? hackById(rom.hackId) : null;
+  return { hack, hackNoUpr: hack?.uprCompatible === 'no' };
 }
 
 /** The library ROMs a Play together can be played with (no 3DS – no link there yet), the playable ones first. */
@@ -82,6 +92,13 @@ export function NewTogether({ romPick = null }) {
   const [log, setLog] = useState([]);
   const [result, setResult] = useState(null);
   const slots = ALL_SLOTS.slice(0, count);
+  // the randomizer: off unless the host switches it on (views/randomizer.mjs – the New SoulLink's step)
+  const rando = useRandomizer({ on: false });
+  const [inspect, recheck] = useRomInspect(pick?.rom || null, null, null, setError);
+  const { hack, hackNoUpr } = hackOf(pick?.rom);
+  const canRandomize = !!inspect && !inspect.info?.unsupported && !hackNoUpr;
+  const gen = inspect?.info?.generation || null;
+  const randomized = rando.randomize && canRandomize;
 
   if (result) {
     return html`<div class="stack-l">
@@ -103,9 +120,14 @@ export function NewTogether({ romPick = null }) {
     setError(null);
     setLog([]);
     const players = Object.fromEntries(slots.map((s, i) => [s, { name: names[s].trim() || `P${i + 1}` }]));
+    // (as a SoulLink: the values this game takes, a seed per player – or p1's for everyone)
+    const randomizer = randomized ? {
+      values: buildValues(valuesForGame(rando.values, inspect?.info), gen), sharedSeed: rando.seedMode === 'shared',
+      seeds: Object.fromEntries(slots.map((s) => [s, rando.seeds[rando.seedMode === 'shared' ? 'p1' : s]])),
+    } : {};
     try {
       const res = await api.post('/api/runs/build', {
-        progressId: newProgressId(), mode: 'together', romId: pick.rom.id, randomize: false, players, buildFor: ['p1'], host: 'p1',
+        progressId: newProgressId(), mode: 'together', romId: pick.rom.id, randomize: randomized, ...randomizer, players, buildFor: ['p1'], host: 'p1',
         gameId: pick.game.id, gameTitle: pick.title, hackId: pick.rom.hackId || null, hackName: pick.game.hackName,
         name: numberedName(defaultRunName(players, 'together'), status?.runs), rules,
       });
@@ -131,7 +153,8 @@ export function NewTogether({ romPick = null }) {
         <select value=${pick?.rom.id} onChange=${(e) => setRomId(e.target.value)}>
           ${choices.map((c) => html`<option value=${c.rom.id} disabled=${!!c.block}>${c.title} · ${SYSTEM_NAME[c.rom.system] || c.rom.system?.toUpperCase()}${c.block ? ` – ${t('pt.cantLink', 'can’t link')}` : ''}</option>`)}
         </select></label>
-      <p class="small muted">${t('pt.saveNote', 'You play your normal game with its own save: what you do together is there when you play it alone from the library, and the other way round.')}</p>
+      <p class="small muted">${randomized ? t('pt.saveNoteRando', 'Randomized, this is a game of its own with its own save – your normal game and its save stay untouched.')
+        : t('pt.saveNote', 'You play your normal game with its own save: what you do together is there when you play it alone from the library, and the other way round.')}</p>
     </section>
     <section class="panel stack">
       <h2>${t('pt.step2', '2 · Who plays')}</h2>
@@ -142,12 +165,19 @@ export function NewTogether({ romPick = null }) {
           onInput=${(e) => setNames({ ...names, [s]: e.target.value })} /></label>`)}</div>
       <p class="small muted">${t('pt.othersGames', 'Each of them plays a game of their own – the same as yours or another one. Who can trade, battle or see whom shows on the board.')}</p>
     </section>
+    <${RandomizerStep} n=${3} r=${rando} canRandomize=${canRandomize} inspect=${inspect} gen=${gen} mode="together" slots=${slots} names=${names}>
+      ${inspect && !canRandomize ? html`<p class="small muted">${inspectText(inspect, { hack, hackNoUpr, mode: 'together' })}</p>
+        <${CheckAgain} inspect=${inspect} hackNoUpr=${hackNoUpr} onRecheck=${recheck} />`
+        : rando.randomize && !inspect ? html`<p class="small muted">${inspectText(null)}</p>`
+          : html`<p class="small muted">${randomized ? t('pt.randoOn', 'Everyone’s game is randomized with these settings – each player’s from their own game. A randomized game has its own save; the normal games and their saves stay untouched.')
+            : t('pt.randoOff', 'Off: everyone plays their normal game. On: everyone gets a randomized game with your settings, built from the game they play.')}</p>`}
+    <//>
     <section class="panel stack">
-      <h2>${t('pt.step3', '3 · What you can do together')}</h2>
+      <h2>${t('pt.step4', '4 · What you can do together')}</h2>
       <${TogetherChoices} value=${rulesWithDefaults(rules, 'together')} onChange=${(patch) => setRules({ ...rules, ...patch })} />
       <p class="tiny faint">${t('pt.noRules', 'No encounter rules, no deaths, no level caps – nothing in your game counts against you. You can change these choices on the board later.')}</p>
     </section>
-    <div><button class="btn primary big" disabled=${busy || !pick} onClick=${build}><${Icon} name="friends" size=${16} />${busy ? t('new.building', 'Building …') : t('pt.create', 'Create & invite')}</button></div>
+    <div><button class="btn primary big" disabled=${busy || !pick || (rando.randomize && !inspect)} onClick=${build}><${Icon} name="friends" size=${16} />${busy ? t('new.building', 'Building …') : t('pt.create', 'Create & invite')}</button></div>
     ${log.length > 0 && html`<div class="log">${log.map(buildLogText).join('\n')}</div>`}
   </div>`;
 }
@@ -156,7 +186,9 @@ export function NewTogether({ romPick = null }) {
 
 /**
  * Step 2 of joining a Play together (views/soullink.mjs JoinRun): pick your own game – any linkable one –, see what it
- * can do with the host's, pick your seat, join. `onJoined()` after the build.
+ * can do with the host's, pick your seat, join. `onJoined()` after the build. A randomized run randomizes the game with
+ * the host's settings and the seat's seed (the host's very world with a shared seed and the host's release, else one of
+ * its own); a game that can't be randomized is said why and can't join – never built unrandomized instead.
  */
 export function TogetherJoinStep({ pack, slots, mine, setSlot, taken = [], myName = '', onJoined }) {
   const { navigate } = useApp();
@@ -171,13 +203,20 @@ export function TogetherJoinStep({ pack, slots, mine, setSlot, taken = [], myNam
   const [log, setLog] = useState([]);
   const host = pack.players?.[hostSlotOf(pack)]?.name || hostSlotOf(pack).toUpperCase();
   const c = pick && hostGame ? linkWith(pick.info, hostGame) : null;
+  const randomized = !!pack.randomizer?.enabled;
+  const [inspect, recheck] = useRomInspect(randomized ? pick?.rom || null : null, null, null, setError);
+  const { hack, hackNoUpr } = hackOf(pick?.rom);
+  const block = pick ? joinRandoBlock(pack, inspect, { hackNoUpr }) : null;
+  const world = pick ? togetherWorld(pack, pick.rom.crc) : null;
   const join = async () => {
     setBusy(true);
     setError(null);
     try {
       const players = myName.trim() && pack.players?.[mine] ? { ...pack.players, [mine]: { ...pack.players[mine], name: myName.trim() } } : pack.players;
       const res = await api.post('/api/runs/build', {
-        progressId: newProgressId(), runId: pack.id, mode: 'together', romId: pick.rom.id, randomize: false, players, buildFor: [mine], name: pack.name,
+        progressId: newProgressId(), runId: pack.id, mode: 'together', romId: pick.rom.id, randomize: randomized, players, buildFor: [mine], name: pack.name,
+        // (the host's settings and seeds as the invite has them – the server leaves out what this game's generation lacks)
+        ...(randomized ? { values: pack.randomizer.values || {}, seeds: pack.randomizer.seeds || {}, sharedSeed: sharedSeedOf(pack) } : {}),
         rules: pack.rules, gameId: pick.game.id, gameTitle: pick.title, hackId: pick.rom.hackId || null, hackName: pick.game.hackName,
       });
       setLog(res.log);
@@ -196,13 +235,22 @@ export function TogetherJoinStep({ pack, slots, mine, setSlot, taken = [], myNam
         </select></label>
       ${c && html`<div class="stack-s"><span class="small">${t('pt.withHost', 'With {name}’s {game}:', { name: host, game: gameLabelOf(hostGame) })}</span>
         <${PairChips} c=${c} />${pairNote(c) && html`<span class="tiny muted">${pairNote(c)}</span>`}</div>`}
-      <p class="small muted">${t('pt.saveNote', 'You play your normal game with its own save: what you do together is there when you play it alone from the library, and the other way round.')}</p>`
+      ${randomized && pick && html`<div class="stack-s">
+        <p class="small"><span class="chip ok">${t('pt.randomized', 'Randomized')}</span> ${world === 'same' ? t('pt.joinSame', 'You get {name}’s very same randomized game.', { name: host })
+          : t('pt.joinOwn', 'Your game is randomized with {name}’s settings – in a world of its own.', { name: host })}</p>
+        ${block === 'checking' && html`<span class="small muted">${inspectText(null)}</span>`}
+        ${block === 'unsupported' && html`<p class="warning" role="alert">${inspectText(inspect, { hack, hackNoUpr, mode: 'join' })}</p>
+          <${CheckAgain} inspect=${inspect} hackNoUpr=${hackNoUpr} onRecheck=${recheck} />`}
+        ${block === 'locked' && html`<p class="warning" role="alert">${t('pt.joinLocked', 'This ROM hack can’t take {name}’s randomizer settings: they change its starters, move tutors or shops, which the randomizer can’t write in this hack. Pick another game to join.', { name: host })}</p>`}
+      </div>`}
+      <p class="small muted">${randomized ? t('pt.saveNoteRando', 'Randomized, this is a game of its own with its own save – your normal game and its save stay untouched.')
+        : t('pt.saveNote', 'You play your normal game with its own save: what you do together is there when you play it alone from the library, and the other way round.')}</p>`
       : html`<p class="warning">${t('pt.noGameText', 'Play together uses a game of your library – a Game Boy, Game Boy Advance or DS game (3DS games can’t link yet).')}</p>
         <div><button class="btn" onClick=${() => navigate('library')}>${t('nav.library', 'Library')}</button></div>`}
     ${slots.length > 1 && html`<div class="row small"><span class="muted">${t('join.iAm', 'I am')}</span>
       <div class="seg" role="radiogroup">${slots.map((s) => html`<button role="radio" aria-checked=${mine === s} class=${mine === s ? 'on' : ''} onClick=${() => setSlot(s)}
         title=${taken.includes(s) ? t('join.takenTitle', 'Already in the run') : ''} style=${taken.includes(s) && mine !== s ? 'opacity:.55' : ''}>${pack.players?.[s]?.name || s.toUpperCase()}</button>`)}</div></div>`}
-    <div><button class="btn primary big" disabled=${busy || !pick} onClick=${join}>${busy ? t('new.building', 'Building …') : t('pt.join', 'Join with this game')}</button></div>
+    <div><button class="btn primary big" disabled=${busy || !pick || !!block} onClick=${join}>${busy ? t('new.building', 'Building …') : t('pt.join', 'Join with this game')}</button></div>
     ${log.length > 0 && html`<div class="log">${log.map(buildLogText).join('\n')}</div>`}
   </section>`;
 }
@@ -333,11 +381,32 @@ export function ChoicesTab() {
       <h2>${t('pt.choicesTitle', 'What you can do together')}</h2>
       <${TogetherChoices} value=${r} onChange=${set} disabled=${!mine} hostName=${hostName} />
     </section>
+    <${RandoSummary} manifest=${manifest} />
     <section class="panel stack-s">
       <h3>${t('pt.offTitle', 'Never in Play together')}</h3>
       <p class="small muted">${t('pt.offText', 'No encounter rules, no deaths, no level caps, no lives and no run that can fail – everyone just plays their own game. Trophies are for challenge runs, so Play together doesn’t earn any.')}</p>
     </section>
   </div>`;
+}
+
+/**
+ * A randomized Play together's randomizer, read-only (its games are built with it – it can't change any more): own worlds
+ * or the same world, the preset or a summary of the settings. Nothing for a run without it.
+ */
+function RandoSummary({ manifest }) {
+  const r = manifest?.randomizer;
+  if (!r?.enabled) return null;
+  const rnd = localizeRandomizer(t);
+  const gen = gameById(manifest.game?.id)?.generation || null;
+  const preset = PRESETS.find((p) => sameSettings(p.values, r.values || {}, gen));
+  const name = preset ? rnd.presets.find((p) => p.id === preset.id)?.name : null;
+  return html`<section class="panel stack-s pt-rando">
+    <h3>${t('pt.randoTitle', 'Randomizer')}</h3>
+    <div class="row tight"><span class="chip ok"><${Icon} name="check" size=${12} />${sharedSeedOf(manifest) ? t('pt.randoSame', 'Randomized · same world for the same game')
+      : t('pt.randoOwn', 'Randomized · own worlds')}</span></div>
+    <p class="small muted">${name ? t('pt.randoPreset', 'Preset: {name}', { name }) : t('pt.randoCustom', 'Own settings: {summary}', { summary: presetSummary(r.values || {}, rnd.groups) })}</p>
+    <p class="tiny faint">${t('pt.randoFixed', 'Set when the run was created – the games are built with it, so it can’t change. Every randomized game has its own save; the normal games and their saves stay untouched.')}</p>
+  </section>`;
 }
 
 /** The SoulLink section's shelf of Play together runs and its way in (views/soullink.mjs RunsHome). */

@@ -12,6 +12,7 @@ import { join, basename, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { needsIdenticalRom, baseRomsFor, pairRandoOk, builtGameOf } from '../../shared/restart.mjs';
 import { pairMate } from '../../shared/pair-titles.mjs';
+import { runMode } from '../../shared/slots.mjs';
 import { writeFileAtomic } from './fsutil.mjs';
 
 const PICKS = 'link-roms.json';
@@ -74,8 +75,8 @@ export function offHostBase(manifest) {
 
 /**
  * A partner's announced `base` ({ game, crc }) as far as this run takes it: the run's own title or the other title of
- * its pair (a randomized original only), a CRC32 of 8 hex digits or none (a 3DS game) – else null (the run's own base).
- * `rootOf` maps a catalog id to its main game.
+ * its pair (a randomized original only; in a randomized Play together any game – everybody plays their own), a CRC32 of
+ * 8 hex digits or none (a 3DS game) – else null (the run's own base). `rootOf` maps a catalog id to its main game.
  */
 export function cleanSeatBase(manifest, base, rootOf = (id) => id) {
   if (!pairRandoOk(manifest) || !base || typeof base !== 'object') return null;
@@ -84,7 +85,7 @@ export function cleanSeatBase(manifest, base, rootOf = (id) => id) {
   const own = manifest.game?.id ? rootOf(manifest.game.id) : null;
   if (!game || !own) return null;
   const root = rootOf(game);
-  if (root !== own && pairMate(own) !== root) return null;
+  if (root !== own && pairMate(own) !== root && runMode(manifest) !== 'together') return null;
   return { game, crc };
 }
 

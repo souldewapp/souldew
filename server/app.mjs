@@ -482,7 +482,7 @@ function handleExport(req, res, path, url) {
       }
       const sav = defaultSavePath(manifest, slot);
       // (Play together: the library game's own save, outside the run folder – named after the run's game file)
-      if (sav && runMode(manifest) === 'together') {
+      if (sav && runMode(manifest) === 'together' && out?.library) {
         if (!existsSync(sav)) return send(res, 404, { error: 'No save file yet', code: 'noSaveYet' });
         return sendDownload(req, res, String(out?.rom || 'Save').replace(/\.\w+$/, '.sav'), sav);
       }
@@ -1938,8 +1938,9 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
       const out = manifest?.outputs?.[slot];
       if (!out) throw httpError(409, 'The ROM for this player hasn’t been built yet', 'romNotBuilt');
       // Play together plays the library game's own save (shared/playtogether.mjs): an outside emulator would write a
-      // second one next to the run's copy of the ROM – play it in souldew, or from the library
-      if (runMode(manifest) === 'together') throw httpError(409, 'Play together runs in souldew’s own player – your game’s save stays one', 'togetherBuiltIn');
+      // second one next to the run's copy of the ROM – play it in souldew, or from the library. (A randomized Play
+      // together's save is the run's own, next to its ROM, as in a SoulLink.)
+      if (runMode(manifest) === 'together' && out.library) throw httpError(409, 'Play together runs in souldew’s own player – your game’s save stays one', 'togetherBuiltIn');
       romPath = typeof out.rom === 'string' && out.rom ? runPath(runId, out.rom) : null;
       if (!romPath) throw httpError(409, 'The ROM for this player hasn’t been built yet', 'romNotBuilt');
       // melonDS writes "<ROM name>.sav" next to the ROM – or into the save folder set in its own settings
@@ -2172,7 +2173,8 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
       const base = cleanSeatBase(manifest, v?.base, catalogRoot);
       // (another title, or another release of it: the bar names what to add)
       const other = !!(base && (catalogRoot(base.game) !== catalogRoot(manifest.game?.id || '') || (base.crc && base.crc !== String(manifest.base?.crc || '').toUpperCase())));
-      const canBuild = needsIdenticalRom(manifest) && !!(base ? seatRomFor(manifest, deps.lib.roms, base, catalogRoot) : baseRomsFor(manifest, deps.lib.roms).length);
+      // (Play together: every player has a game of their own – a seat is only built from the release its player names)
+      const canBuild = needsIdenticalRom(manifest) && !!(base ? seatRomFor(manifest, deps.lib.roms, base, catalogRoot) : runMode(manifest) !== 'together' && baseRomsFor(manifest, deps.lib.roms).length);
       missing.push({ slot, canBuild, ...(other ? { base } : {}) });
     }
     return { seats: out, missing, ...(outdated.length ? { outdated } : {}) };

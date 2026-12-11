@@ -259,7 +259,8 @@ function endReason(st) {
  * was and that saving in the game comes first. A 3DS game's save comes as a zip of its save folder (#66 – PKHeX opens
  * `main`, Checkpoint takes the folder). `together`: the Play together board (web/views/playtogether.mjs) – the save is
  * the library game's own (imported in the library – shared/rules.mjs TOGETHER_FIXED); no ROM, intro save, import or
- * invite file there (the board has its own invite).
+ * invite file there (the board has its own invite). A randomized Play together is a game of its own: its ROM and its save
+ * (import included) are the run's, as in a SoulLink.
  */
 export function FilesMenu({ together = false }) {
   const { manifest, me } = useApp();
@@ -269,6 +270,7 @@ export function FilesMenu({ together = false }) {
   const [intro, setIntro] = useState(null); // can this save become the intro save of the game (KeepIntroItem)
   const base = `/api/runs/${manifest.id}/download`;
   const ctr = manifest.game?.system === '3ds';
+  const libraryGame = together && !manifest.randomizer?.enabled;
   useEffect(() => {
     if (!open) return;
     let off = false;
@@ -286,13 +288,13 @@ export function FilesMenu({ together = false }) {
     onfocusout=${(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
     <button class="btn small ghost" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="save" size=${14} />${t('board.files', 'Files')}</button>
     ${open && html`<div class="run-menu" role="menu">
-      ${!together && manifest.outputs?.[me] && html`<a role="menuitem" href=${`${base}?what=rom&slot=${me}`} download>${t('board.fileRom', 'Save my game (ROM)')}</a>`}
+      ${!libraryGame && manifest.outputs?.[me] && html`<a role="menuitem" href=${`${base}?what=rom&slot=${me}`} download>${t('board.fileRom', 'Save my game (ROM)')}</a>`}
       ${save && html`<a role="menuitem" href=${`${base}?what=save&slot=${me}`} download
         title=${ctr ? t('board.fileSave3ds', 'A zip with the game’s save folder – PKHeX opens the file “main” in it, Checkpoint takes the folder.') : ''}>${t('board.fileSave', 'Save my save file')}</a>
         <div class="run-menu-note small faint" role="note">${save.at ? html`<div>${t('board.fileSaveAt', 'Last saved in the game {date}', { date: new Date(save.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) })}</div>` : ''}
           <div>${t('board.fileSaveHint', 'It holds what you last saved in the game’s own menu – save in the game first to bring your newest progress along.')}</div></div>`}
       ${!together && html`<${KeepIntroItem} manifest=${manifest} me=${me} state=${intro} onDone=${() => setOpen(false)} />`}
-      ${!together && manifest.outputs?.[me] && html`<button role="menuitem" onClick=${() => { setOpen(false); setImporting(true); }}
+      ${!libraryGame && manifest.outputs?.[me] && html`<button role="menuitem" onClick=${() => { setOpen(false); setImporting(true); }}
         title=${t('simp.openHint', 'Replace this game’s save with one from another emulator, a flash cart or an older backup – the current one is backed up first.')}>${t('simp.open', 'Import a save file …')}</button>`}
       ${!together && !isNuzlocke(manifest) && html`<a role="menuitem" href=${`${base}?what=pack`} download>${t('board.filePack', 'Save invite')}</a>`}
       ${save === false && manifest.outputs?.[me] && html`<span class="run-menu-note small faint">${t('board.fileNoSave', 'No save file yet – save in the game first.')}</span>`}
