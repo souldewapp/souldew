@@ -2,6 +2,16 @@
 
 `npm run release` takes the release notes from the section of the version being released.
 
+## Unreleased
+
+- **Play together can be randomized.** The Play together page has a new step "3 · Randomizer" – the same one as New
+  SoulLink: presets, your own presets, own world or same world, advanced settings and seeds. It is off by default. On,
+  every player's game is randomized with the host's settings when they join, built from the game they play; the same
+  game with "Same world for the same game" gives the very same world, another game a world of its own. A game the
+  randomizer can't handle says why instead of joining unrandomized. A randomized game has its own save – your normal
+  game and its save stay untouched; an unrandomized Play together still plays your library game's own save, as
+  before. The board's Choices tab shows how the run is randomized. Friends need this version to join a randomized one.
+
 ## 3.3.1
 
 - **No more freeze after a linked death with Random link** (ticket #99): with the Random link challenge mode on, two

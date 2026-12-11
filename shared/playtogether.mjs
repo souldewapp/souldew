@@ -8,7 +8,7 @@
 // 2. Each player plays their OWN game: any game of a system the link host runs, a different one per player if they
 //    like (Emerald, Sapphire and FireRed in one run). Who can trade, battle or see whom depends on the pair of games
 //    (linkWith below) – the board shows it.
-// 3. The save model: the run plays the library game's own battery save, directly. A Play together run's slot records
+// 3. The save model: an unrandomized run plays the library game's own battery save, directly. Its slot records
 //    the library entry it was built from (`outputs[slot].library` – the library id the free play of that game uses,
 //    `<romId>` or `<romId>|<patchId>`), and the server's run save path for that slot IS the library game's save
 //    (server/app.mjs defaultSavePath). There is no second copy that could drift: progress made together is there when
@@ -16,13 +16,19 @@
 //    play view, a link session's write-back, the out-of-step restore (with its `.link-<date>.sav` backup next to the
 //    save), a save import (backups in the library's backup folder) – goes through that one path. Not done for a
 //    Play together run: an intro save (it would overwrite the game's progress), an external emulator (it writes a save
-//    next to the run's copy of the ROM – a second copy), a shiny patch or a randomizer (the run's ROM must stay the
-//    library ROM byte for byte, so a battery save means the same game either way). Deleting the run never touches the
-//    game's save. "Where you left off" and the save-state slots are the library game's too (the play view's stateId):
-//    a state is only resumed while the battery save on disk is still the one it was taken with, so an older state can
-//    never roll newer progress back.
+//    next to the run's copy of the ROM – a second copy) and a shiny patch (the run's ROM must stay the library ROM byte
+//    for byte, so a battery save means the same game either way). Deleting the run never touches the game's save.
+//    "Where you left off" and the save-state slots are the library game's too (the play view's stateId): a state is
+//    only resumed while the battery save on disk is still the one it was taken with, so an older state can never roll
+//    newer progress back.
+//    A randomized run (3.4: the host's randomizer settings, each seat's own seed – server/lib/build.mjs) is another game
+//    than the library's: its slot has no `library`, so it plays a save of its own next to its ROM in the run folder, its
+//    states are the run's – as in a SoulLink – and an outside emulator may play it. The normal game and its save stay
+//    untouched; deleting the run moves that save to the trash with the run. Still no shiny patch and no intro save.
 import { linkUnavailable, sameLinkSystem } from './link.mjs';
 import { systemGeneration } from './romid.mjs';
+import { sharedSeedOf } from './restart.mjs';
+import { DEFAULT_VALUES, lockedOptions } from './randomizer-options.mjs';
 
 /** Systems a Play together game can be on – the ones the link host runs (no 3DS link yet). */
 export const TOGETHER_SYSTEMS = ['gb', 'gbc', 'gba', 'nds'];
@@ -144,6 +150,35 @@ export function inviteBlock(games, me, others, kind) {
 export function togetherRomBlock(rom) {
   if (!rom || !TOGETHER_SYSTEMS.includes(rom.system)) return 'system';
   if (linkUnavailable({ system: rom.system, hackId: rom.hackId, code: rom.code, title: rom.title }) === 'hack') return 'hack';
+  return null;
+}
+
+/**
+ * The world a player's game gets in a randomized Play together (`run`: the run or its invite; `crc`: the CRC32 of the
+ * player's base ROM): 'same' – the host's very same randomized game (one seed for everyone and the host's exact
+ * release) – or 'own' (the host's settings, a world of its own). null: the run isn't randomized.
+ */
+export function togetherWorld(run, crc) {
+  if (!run?.randomizer?.enabled) return null;
+  const host = String(run.base?.crc || '').toUpperCase();
+  return sharedSeedOf(run) && !!host && String(crc || '').toUpperCase() === host ? 'same' : 'own';
+}
+
+/**
+ * Can a game join a randomized Play together? `inspect`: the game's check for the randomizer (POST /api/rom/inspect);
+ * `hackNoUpr`: a ROM hack the catalog says the randomizer can't handle. null (yes – or the run isn't randomized) or why
+ * not: 'checking' (no answer yet), 'unsupported' (this game can't be randomized – the check says why), 'locked' (a ROM
+ * hack whose starters, tutors or shops the randomizer can't write, while the host's settings change them – #43: such a
+ * game can go black in its intro). Never built unrandomized instead: the others play randomized games.
+ */
+export function joinRandoBlock(run, inspect, { hackNoUpr = false } = {}) {
+  if (!run?.randomizer?.enabled) return null;
+  if (!inspect) return 'checking';
+  if (inspect.failed || inspect.info?.unsupported || hackNoUpr) return 'unsupported';
+  const values = run.randomizer.values || {};
+  for (const key of lockedOptions(inspect.info).keys()) {
+    if (JSON.stringify(values[key] ?? DEFAULT_VALUES[key]) !== JSON.stringify(DEFAULT_VALUES[key])) return 'locked';
+  }
   return null;
 }
 

@@ -78,7 +78,8 @@ test('the randomizer\'s diagnostics name a patch by its hack, format and checksu
   assert.deepEqual(patchDiag(p), { hack: 'volt-white', format: 'xdelta', sha1: 'ab'.repeat(20) });
   assert.ok(!JSON.stringify(patchDiag(p)).includes('anna'));
   assert.equal(patchDiag(undefined), null);
-  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8');
+  // (the wizard's randomizer step and its check live in views/randomizer.mjs)
+  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../web/views/randomizer.mjs', import.meta.url), 'utf8');
   // every randomizer entry the wizard writes (the check's answer and a check that failed), on one line or several
   const calls = wizard.match(/diag\('rando', \{[\s\S]*?\}\);/g) || [];
   assert.ok(calls.length >= 2, 'the wizard writes the check\'s answer and a failed check to diagnostics');

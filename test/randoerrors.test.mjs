@@ -115,8 +115,8 @@ test('every bridge run gets its own working folder (two runs on one game don\'t 
 });
 
 test('the wizard says why the randomizer is off; the new messages are translated', () => {
-  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8');
-  assert.match(wizard, /inspect\.info\?\.reason === 'randoCrash' \? \(solo \? t\('new\.randoCrashSolo'/);
+  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../web/views/randomizer.mjs', import.meta.url), 'utf8'); // (its randomizer step: views/randomizer.mjs)
+  assert.match(wizard, /info\.reason === 'randoCrash' \? \(solo \? t\('new\.randoCrashSolo'/);
   const app = readFileSync(new URL('../server/app.mjs', import.meta.url), 'utf8');
   assert.match(app, /info = await inspectRom\(patched\.path, \{ gen: /);
   const en = JSON.parse(readFileSync(new URL('../web/i18n/en.json', import.meta.url), 'utf8'));
@@ -234,12 +234,14 @@ test('inspect (#78): the wizard tells a check that ran out of time or memory fro
   } finally {
     console.warn = warn;
   }
-  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8');
+  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../web/views/randomizer.mjs', import.meta.url), 'utf8'); // (its randomizer step and check: views/randomizer.mjs)
   // each cause its own words – "try again" where that can help, with a button for it; "can't read this copy" otherwise
-  assert.match(wizard, /inspect\.info\?\.reason === 'timeout' && !hackNoUpr \? t\('new\.checkTimeout'/);
-  assert.match(wizard, /inspect\.info\?\.reason === 'memory' && !hackNoUpr \? t\('new\.checkMemory'/);
-  assert.match(wizard, /inspect\.info\?\.reason === 'unreadable' && !hackNoUpr \? \(solo \? t\('new\.unreadableSolo'/);
-  assert.match(wizard, /onClick=\$\{\(\) => setRecheck\(\(n\) => n \+ 1\)\}>\n\s+<\$\{Icon\} name="reset" size=\$\{14\} \/>\$\{t\('new\.checkAgain', 'Check again'\)\}/);
+  assert.match(wizard, /info\.reason === 'timeout' && !hackNoUpr \? t\('new\.checkTimeout'/);
+  assert.match(wizard, /info\.reason === 'memory' && !hackNoUpr \? t\('new\.checkMemory'/);
+  assert.match(wizard, /info\.reason === 'unreadable' && !hackNoUpr \? \(solo \? t\('new\.unreadableSolo'/);
+  assert.match(wizard, /onClick=\$\{onRecheck\}>\n\s+<\$\{Icon\} name="reset" size=\$\{14\} \/>\$\{t\('new\.checkAgain', 'Check again'\)\}/);
+  assert.match(wizard, /\(\) => setRecheck\(\(n\) => n \+ 1\)/);
+  assert.match(wizard, /<\$\{CheckAgain\} inspect=\$\{inspect\} hackNoUpr=\$\{hackNoUpr\} onRecheck=\$\{recheck\} \/>/);
   assert.match(wizard, /\}, \[rom\?\.id, patchId, recheck\]\);/);
   // "Save diagnostics" keeps the reason (it read the answer's top level before, where there's no reason – nothing was kept)
   assert.match(wizard, /const i = r\?\.info;/);

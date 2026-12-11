@@ -233,12 +233,13 @@ test('the server: the run plays the library game’s own save; no intro save, no
     // the game's progress so far, played alone from the library
     const before = Buffer.alloc(0x20000, 0x5a);
     assert.equal((await call('PUT', `/api/saves/solo?id=${encodeURIComponent(emerald.id)}`, before, true)).status, 200);
-    const built = await call('POST', '/api/runs/build', { mode: 'together', romId: emerald.id, randomize: true, shiny: { rate: 100 }, players: { p1: { name: 'Sam' }, p2: { name: 'Tim' } },
+    // (an older page's request: nothing about the randomizer – the game as it is, test/together-rando.test.mjs for one)
+    const built = await call('POST', '/api/runs/build', { mode: 'together', romId: emerald.id, shiny: { rate: 100 }, players: { p1: { name: 'Sam' }, p2: { name: 'Tim' } },
       buildFor: ['p1'], host: 'p1', rules: { linkTrades: 'on', autoDeath: true }, introSave: true, introSlot: 'p1' });
     assert.equal(built.status, 200, JSON.stringify(built.body));
     const m = built.body.manifest;
     assert.equal(m.mode, 'together');
-    assert.equal(m.randomizer.enabled, false, 'never randomized');
+    assert.equal(m.randomizer.enabled, false, 'not randomized unless asked for');
     assert.equal(m.shiny, null, 'never shiny-patched');
     assert.equal(m.outputs.p1.library, emerald.id);
     assert.deepEqual(Object.keys(m.outputs), ['p1'], 'only this computer’s player');

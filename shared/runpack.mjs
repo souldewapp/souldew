@@ -25,6 +25,10 @@
 // wouldn't end the run, its caps would be 5 higher, it would never draw – the players would be playing two different
 // runs. A run with any of them travels as @6, which 3.0 refuses with "update to 3.1.0" (packFormatState: 'newer').
 // Runs without them keep their format, so 3.0 players can still join them.
+// 3.4 lets a Play together be randomized (the host's settings, every seat's own seed, a save of its own). Every app
+// since 3.0 reads @5 but builds a Play together unrandomized – quietly the player's normal game, in a run where the
+// others play randomized ones. A randomized Play together travels as @7, which they refuse with "update to 3.4.0";
+// an unrandomized one keeps @5.
 import { shinyKnownTo280 } from './shiny.mjs';
 import { usesNewModes, MODES_MIN_VERSION } from './modes.mjs';
 import { TMS_FOLLOW_MOVES } from './randomizer-options.mjs';
@@ -35,10 +39,13 @@ export const PACK_FORMAT_SHINY_ANY = 'soullink-studio/run-pack@3';
 export const PACK_FORMAT_TMS = 'soullink-studio/run-pack@4';
 export const PACK_FORMAT_TOGETHER = 'soullink-studio/run-pack@5';
 export const PACK_FORMAT_MODES = 'soullink-studio/run-pack@6';
+export const PACK_FORMAT_TOGETHER_RANDO = 'soullink-studio/run-pack@7';
 /** Formats this app reads. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_SHINY, PACK_FORMAT_SHINY_ANY, PACK_FORMAT_TMS, PACK_FORMAT_TOGETHER, PACK_FORMAT_MODES];
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_SHINY, PACK_FORMAT_SHINY_ANY, PACK_FORMAT_TMS, PACK_FORMAT_TOGETHER, PACK_FORMAT_MODES, PACK_FORMAT_TOGETHER_RANDO];
 /** The first version that knows Play together. */
 export const TOGETHER_MIN_VERSION = '3.0.0';
+/** The first version that builds a randomized Play together. */
+export const TOGETHER_RANDO_MIN_VERSION = '3.4.0';
 /** The first version that reads a pack with a shiny rate (one of the presets). */
 export const SHINY_MIN_VERSION = '2.8.0';
 /** The first version that reads a pack with any other shiny rate. */
@@ -57,7 +64,9 @@ export const needsModes = (m) => m?.mode !== 'together' && usesNewModes(m?.rules
 
 /** What a run pack of manifest `m` needs: its format and, for a new format, the version that reads it. */
 export function packFormatOf(m) {
-  if (m?.mode === 'together') return { format: PACK_FORMAT_TOGETHER, minVersion: TOGETHER_MIN_VERSION };
+  if (m?.mode === 'together') {
+    return m.randomizer?.enabled === true ? { format: PACK_FORMAT_TOGETHER_RANDO, minVersion: TOGETHER_RANDO_MIN_VERSION } : { format: PACK_FORMAT_TOGETHER, minVersion: TOGETHER_MIN_VERSION };
+  }
   if (needsModes(m)) return { format: PACK_FORMAT_MODES, minVersion: MODES_MIN_VERSION };
   if (needsTmsFollow(m) || needsBallsRule(m)) return { format: PACK_FORMAT_TMS, minVersion: TMS_MIN_VERSION };
   if (!m?.shiny) return { format: PACK_FORMAT };

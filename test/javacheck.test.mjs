@@ -86,7 +86,7 @@ test('javacheck: a check that runs out of time is tried once more (a first start
 });
 
 test('javacheck: the page says it – the new-run assistant, errors from a build, Settings › About, "Save diagnostics"; every language', () => {
-  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8');
+  const wizard = readFileSync(new URL('../web/views/soullink.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../web/views/randomizer.mjs', import.meta.url), 'utf8'); // (its randomizer step: views/randomizer.mjs)
   assert.match(wizard, /missingTool === 'javaCrash' \? javaCrashText\(/);
   const errors = readFileSync(new URL('../web/lib/errors.mjs', import.meta.url), 'utf8');
   assert.match(errors, /javaCrash: \(\) => javaCrashText\(\)/);

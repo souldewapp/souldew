@@ -67,7 +67,7 @@ test('a run with a shiny rate travels in the pack format 2.7.4 refuses; this app
   assert.ok(!['soullink-studio/run-pack@1', 'soullink-studio/run-pack@2'].includes(custom.format), '2.8.0 reads only @1 and @2');
   assert.equal(runPack({ ...m, shiny: { rate: 8192, trainers: true } }).format, PACK_FORMAT_SHINY, 'trainer shinies alone: 2.8.0 knows them');
   assert.deepEqual(CODE_FORMATS, PACK_FORMATS, 'the code invite reads the same formats as the import route');
-  assert.deepEqual(['ok', 'ok', 'ok', 'newer', 'invalid', 'invalid'], [pack(), pack({ format: PACK_FORMAT_SHINY }), pack({ format: PACK_FORMAT_SHINY_ANY }), pack({ format: 'soullink-studio/run-pack@7' }), pack({ format: 'other' }), null].map(packFormatState));
+  assert.deepEqual(['ok', 'ok', 'ok', 'newer', 'invalid', 'invalid'], [pack(), pack({ format: PACK_FORMAT_SHINY }), pack({ format: PACK_FORMAT_SHINY_ANY }), pack({ format: 'soullink-studio/run-pack@99' }), pack({ format: 'other' }), null].map(packFormatState));
 
   const { server, url } = await startServer({ port: 0, background: false });
   const post = async (body) => {
@@ -81,10 +81,10 @@ test('a run with a shiny rate travels in the pack format 2.7.4 refuses; this app
     const any = await post({ pack: pack({ id: 'd1b2c3d4', format: PACK_FORMAT_SHINY_ANY, minVersion: '2.8.1', shiny: { rate: 100, trainers: false } }) });
     assert.equal(any.status, 200);
     assert.deepEqual(any.body.shiny, { rate: 100, trainers: false }, 'a custom rate arrives as it is');
-    // (@6 is the challenge modes' format since 3.1 – a later one is @7)
-    const later = await post({ pack: pack({ id: 'c1b2c3d4', format: 'soullink-studio/run-pack@7', minVersion: '3.2.0' }) });
+    // (@6 is the challenge modes' format since 3.1, @7 a randomized Play together's – a later one is @99)
+    const later = await post({ pack: pack({ id: 'c1b2c3d4', format: 'soullink-studio/run-pack@99', minVersion: '3.2.0' }) });
     assert.deepEqual([later.status, later.body.code, later.body.vars?.version], [400, 'packNewer', '3.2.0']);
-    const unnamed = await post({ pack: pack({ id: 'c1b2c3d4', format: 'soullink-studio/run-pack@7', minVersion: '../x' }) });
+    const unnamed = await post({ pack: pack({ id: 'c1b2c3d4', format: 'soullink-studio/run-pack@99', minVersion: '../x' }) });
     assert.deepEqual([unnamed.status, unnamed.body.code], [400, 'packNewerAny']);
   } finally {
     server.close();

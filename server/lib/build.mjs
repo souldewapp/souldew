@@ -7,7 +7,8 @@ import { RUNS_DIR } from './paths.mjs';
 import { preparePatchedRom, fileSha1 } from './roms.mjs';
 import { runBridge, randomizerError } from './toolchain.mjs';
 import { checkCtrSpace, ctrProgress, ctrRandoError, hashFile, ncchSizeOf } from './ctrrando.mjs';
-import { toProperties } from '../../shared/randomizer-options.mjs';
+import { toProperties, buildValues } from '../../shared/randomizer-options.mjs';
+import { systemGeneration } from '../../shared/romid.mjs';
 import { diffRoms } from '../../shared/nds.mjs';
 import { catalog } from './library.mjs';
 import { writeFileAtomic, httpError, logLine } from './fsutil.mjs';
@@ -418,11 +419,13 @@ async function buildInto(opts, onLog, onProgress, bridge) {
   const existing = readManifest(identity.id);
   const { mode, slots, players } = runPlayers(opts, existing);
   const together = mode === 'together';
-  // Play together (shared/playtogether.mjs › save model): this computer's player plays their own library game with its
-  // own battery save – exactly one slot per computer (two slots here would share one library save), never randomized,
-  // never shiny-patched, the ROM byte for byte the library's
+  // Play together (shared/playtogether.mjs › save model): this computer's player plays their own game – exactly one slot
+  // per computer (two slots here would share one library save), never shiny-patched, no intro save. Unrandomized it is
+  // the library ROM byte for byte with the library game's battery save; randomized only when asked for in so many words
+  // (an older page sends nothing else) – the host's settings and this seat's seed, a game with a save of its own
   if (together) {
-    opts = { ...opts, randomize: false, shiny: null, sharedSeed: false, seeds: {}, values: {}, introSave: false };
+    const randomize = opts.randomize === true;
+    opts = { ...opts, randomize, shiny: null, introSave: false, ...(randomize ? {} : { sharedSeed: false, seeds: {}, values: {} }) };
     if (opts.buildFor && [].concat(opts.buildFor).length > 1) throw httpError(400, 'Play together builds only your own game', 'togetherOneSlot');
   }
   const buildFor = [].concat(opts.buildFor || (together ? slots.slice(0, 1) : slots)).filter((s) => slots.includes(s));
@@ -474,8 +477,9 @@ async function buildInto(opts, onLog, onProgress, bridge) {
     // Play together (the player's own game)
     shiny: together ? null : cleanShiny(opts.shiny !== undefined ? opts.shiny : existing?.shiny),
     // outputs of slots the run no longer has (a rebuild with fewer players) would be offered for download (Play
-    // together: only this computer's own slot – the one being built – ever has a game here)
-    outputs: Object.fromEntries(Object.entries(existing?.outputs || {}).filter(([s]) => slots.includes(s) && (!together || buildFor.includes(s)))),
+    // together: only this computer's own slot – the one being built – has a game here, and in a randomized one the
+    // partners' seats built for a link session)
+    outputs: Object.fromEntries(Object.entries(existing?.outputs || {}).filter(([s]) => slots.includes(s) && (!together || buildFor.includes(s) || partnerSeat))),
     warnings: [],
   };
   if (partnerSeat) {
@@ -490,8 +494,9 @@ async function buildInto(opts, onLog, onProgress, bridge) {
   const builtGame = opts.gameId || existing?.game?.id || null;
   // Joining a randomized original: what the host built it from (the invite's game and base ROM), kept for good. A player
   // on another release or the pair's other title has a world of their own – a partner's older souldew, which doesn't
-  // say what its seat is built from, can't link with them (server/app.mjs /api/link/resolve `outdated`).
-  if (!partnerSeat && existing?.imported && !Object.keys(existing.outputs || {}).length && pairRandoOk(existing)) {
+  // say what its seat is built from, can't link with them (server/app.mjs /api/link/resolve `outdated`). Not in Play together:
+  // everybody plays a game of their own there anyway, and every version that builds a randomized one announces it.
+  if (!together && !partnerSeat && existing?.imported && !Object.keys(existing.outputs || {}).length && pairRandoOk(existing)) {
     manifest.hostBase = { game: existing.game?.id || null, crc: existing.base?.crc ? String(existing.base.crc).toUpperCase() : null };
   }
   // this computer's own game is another release or edition than the host's in an own-world run (its seats then differ)
@@ -507,6 +512,12 @@ async function buildInto(opts, onLog, onProgress, bridge) {
   // 3DS: room for one rebuilt game per different seed (a shared seed builds once, the others are linked to it)
   if (ctrRando) checkCtrSpace(dir, ncchSizeOf(patched.path), new Set(buildFor.map((s) => String(manifest.randomizer.seeds[s] || ''))).size);
   const ctrBuilt = new Map(); // seed → the 3DS game built for it in this build
+  // Play together: each player's game may be of another generation than the host's, whose settings the run keeps. The
+  // options this game's generation lacks go back to their default (shared/randomizer-options.mjs buildValues – extra
+  // trainer Pokémon crash the randomizer on Gen 2) for this build only: worked out from the run's values and the game
+  // alone, every computer that builds this seat for a link gets the same bytes.
+  const builtGen = Number((catalog().games || []).find((g) => g.id === builtGame)?.generation) || systemGeneration(patched.system, patched.header?.code);
+  const seatValues = together ? buildValues(manifest.randomizer.values, builtGen) : manifest.randomizer.values;
   for (const [index, slot] of buildFor.entries()) {
     const player = players[slot];
     const who = labels[slot];
@@ -557,7 +568,7 @@ async function buildInto(opts, onLog, onProgress, bridge) {
       const seed = String(manifest.randomizer.seeds[slot] || '');
       if (!/^-?\d{1,19}$/.test(seed)) throw httpError(400, `Invalid seed for ${player.name}`, 'badSeed', { name: player.name });
       const propsFile = join(dir, `${slot}.settings.properties`);
-      writeFileSync(propsFile, toProperties(manifest.randomizer.values));
+      writeFileSync(propsFile, toProperties(seatValues));
       onLog(logLine('randomize', `Randomizing the ROM for ${player.name} (seed ${seed}) …`, { name: player.name, seed }));
       step({ phase: 'randomize' });
       const t = Date.now();
@@ -612,8 +623,9 @@ async function buildInto(opts, onLog, onProgress, bridge) {
       gameId: builtGame,
       baseCrc: patched.baseCrc || null,
       // Play together: the library game this slot plays – its battery save is this slot's save (server/app.mjs
-      // defaultSavePath), so the progress is one and the same in the library and in the run
-      ...(together && okLibraryId(libraryIdOf(opts.romId, opts.patchId)) ? { library: libraryIdOf(opts.romId, opts.patchId) } : {}),
+      // defaultSavePath), so the progress is one and the same in the library and in the run. Not for a randomized game
+      // (another game than the library's – its save stays in the run folder, as a SoulLink's) nor a partner's seat.
+      ...(together && !manifest.randomizer.enabled && !partnerSeat && okLibraryId(libraryIdOf(opts.romId, opts.patchId)) ? { library: libraryIdOf(opts.romId, opts.patchId) } : {}),
     };
     // (a Play together's games may differ – nothing to match against the host's)
     if (together) manifest.outputs[slot].expectedSha1 = null;

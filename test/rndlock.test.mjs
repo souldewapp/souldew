@@ -62,7 +62,7 @@ test('rndlock: the bridge checks what it writes at fixed offsets in a Gen 5 game
 });
 
 test('rndlock: the new-run assistant greys them out with why, and builds the game without them', () => {
-  const view = read('web/views/soullink.mjs');
+  const view = read('web/views/soullink.mjs') + read('web/views/randomizer.mjs'); // (its randomizer step: views/randomizer.mjs)
   assert.match(view, /const locked = lockedOptions\(inspect\?\.info\);\s*const shown = valuesForGame\(values, inspect\?\.info\);/);
   assert.match(view, /values: buildValues\(valuesForGame\(values, inspect\?\.info\), gen\)/);
   assert.match(view, /locked=\$\{locked\.get\(f\.key\) \|\| null\}/);
