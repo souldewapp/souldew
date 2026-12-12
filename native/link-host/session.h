@@ -10,6 +10,10 @@
 
 /** Start counting from frame 0 with `n` seats; `local`: this player's seat; `net`: lockstep with `delay` frames. */
 void session_begin(int n, int local, bool net, int delay);
+/** A net session in which every peer's engine knows LINK_MIC (--mic): this seat's microphone bit goes out. Alone it
+ *  always does; in a net session without this call it is dropped (session.c mic_ok). Call after session_begin. */
+void session_allow_mic(void);
+bool session_mic(void);
 int session_local(void);
 bool session_net(void);
 int session_delay(void);

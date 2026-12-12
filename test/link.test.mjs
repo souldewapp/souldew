@@ -789,6 +789,51 @@ test('linksession, DS: a partner on souldew 3.0.0 (no session clock) – the lin
   p.A.stop(), p.B.stop();
 });
 
+test('linksession, DS microphone: a partner on 3.3.2 (no dsmic1) – the link still starts, but neither link host gets --mic; every seat on 3.3.3 – both do', async () => {
+  // an engine before 3.3.3 ignores the microphone bit: if the 3.3.3 computer let a blow through, the consoles on the two
+  // computers would differ (out of step) – so the microphone stays off for everybody in that session
+  const old = await pair({ system: 'nds', oldB: ['wager1', 'dsclock1', 'dsmac1', 'hardcap1'] });
+  await old.A.invite('trade', ['p2']);
+  await old.settle(100);
+  await old.B.accept();
+  await old.settle(3500);
+  assert.equal(old.A.state.phase, 'running', JSON.stringify(old.A.state.ended));
+  assert.equal(old.B.state.phase, 'running');
+  assert.equal(old.server.p1.starts[0].mic, false, 'the 3.3.3 inviter: no microphone');
+  assert.equal(old.server.p2.starts[0].mic, false);
+  assert.ok(!linkArgs({ system: 'nds', roms: ['/a.nds', '/b.nds'], saves: [], local: 0, delay: 4, rtc: 1, mic: old.server.p1.starts[0].mic }).includes('--mic'));
+  old.A.stop(), old.B.stop();
+  // the 3.3.2 partner invites, the 3.3.3 one accepts: its 'go' says nothing of the microphone – off
+  const old2 = await pair({ system: 'nds', oldB: ['wager1', 'dsclock1', 'dsmac1', 'hardcap1'] });
+  await old2.B.invite('trade', ['p1']);
+  await old2.settle(100);
+  await old2.A.accept();
+  await old2.settle(3500);
+  assert.equal(old2.A.state.phase, 'running', JSON.stringify(old2.A.state.ended));
+  assert.equal(old2.server.p1.starts[0].mic, false, 'the 3.3.3 partner of a 3.3.2 inviter: no microphone');
+  old2.A.stop(), old2.B.stop();
+  // both on 3.3.3: on for both, the same on each computer
+  const p = await pair({ system: 'nds' });
+  await p.A.invite('trade', ['p2']);
+  await p.settle(100);
+  await p.B.accept();
+  await p.settle(3500);
+  assert.equal(p.A.state.phase, 'running');
+  assert.equal(p.server.p1.starts[0].mic, true);
+  assert.equal(p.server.p2.starts[0].mic, true);
+  assert.ok(linkArgs({ system: 'nds', roms: ['/a.nds', '/b.nds'], saves: [], local: 0, delay: 4, rtc: 1, mic: true }).includes('--mic'));
+  assert.ok(!linkArgs({ system: 'gba', roms: ['/a.gba', '/b.gba'], saves: [], local: 0, delay: 4, rtc: 1, mic: true }).includes('--mic'), 'DS only');
+  p.A.stop(), p.B.stop();
+  // a GBA session never has it
+  const g = await pair();
+  await g.A.invite('trade', ['p2']);
+  await g.settle(100);
+  await g.B.accept();
+  await g.settle(3500);
+  assert.equal(g.server.p1.starts[0].mic, false);
+  g.A.stop(), g.B.stop();
+});
+
 test('linksession: a console the link host reports stuck ends the link on both with a message (never a silent black game)', async () => {
   const { A, B, g, settle, closed } = await pair({ seamless: true });
   await A.invite('trade', ['p2']);

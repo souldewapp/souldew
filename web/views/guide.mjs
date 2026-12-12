@@ -81,6 +81,7 @@ export const SHORTCUTS = (controls = null) => {
 export const buttonLabel = (id) => ({
   up: t('ctl.up', 'D-Pad up'), down: t('ctl.down', 'D-Pad down'), left: t('ctl.left', 'D-Pad left'), right: t('ctl.right', 'D-Pad right'),
   sneak: t('ctl.sneak', 'Circle Pad: half tilt (sneak)'),
+  mic: t('ctl.mic', 'Blow into the microphone'),
   stickUp: t('ctl.stickUp', 'Circle Pad up'), stickDown: t('ctl.stickDown', 'Circle Pad down'), stickLeft: t('ctl.stickLeft', 'Circle Pad left'), stickRight: t('ctl.stickRight', 'Circle Pad right'),
 }[id] || ({ start: 'Start', select: 'Select' }[id] || id.toUpperCase()));
 
@@ -94,6 +95,7 @@ export function ControlsTable() {
       ['Start', k('start')], ['Select', k('select')],
       [t('keys.stick', 'Circle Pad (3DS)'), ['stickUp', 'stickDown', 'stickLeft', 'stickRight'].some((id) => m[id]) ? ['stickUp', 'stickDown', 'stickLeft', 'stickRight'].map(k).join(' ') : t('keys.stickDpad', 'D-Pad keys (Sun / Moon)')],
       [t('keys.sneak', 'Circle Pad half tilt – hold to sneak (3DS)'), k('sneak')],
+      [t('keys.mic', 'Blow into the microphone – hold it (DS, fast player)'), k('mic')],
       [t('keys.touch', 'Touch screen (DS)'), t('keys.mouse', 'Mouse')]]
       .map(([a, b]) => html`<tr><td>${a}</td><td><span class="kbd">${b}</span></td></tr>`)}
   </tbody></table>`;

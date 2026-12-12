@@ -594,6 +594,14 @@ export class TurboMixer {
     // ahead of every recorded loop. Without it (other systems, unreadable archive) everything above applies.
     this.synth = null;
     this.syn = { v: 0, t: 0, s: 0 };
+    // A new song whose pack is still on its way from the worker (it reads the song out of the ROM – a moment, longer
+    // for the first song of a bank): fast-forward waits for it on the synthesizer – the old song fading out there – and
+    // never lets the game's sped-up sound in meanwhile. That was a blip of chipmunk music at every song change in
+    // fast-forward, and with Diamond/Pearl/Platinum's map music as the key (#116) at every map. Until the pack comes,
+    // the worker says the ROM has no such song (synNone), or synWait runs out.
+    this.k.synWait = S(1.5);
+    this.synWait = 0;
+    this.synNone = new Set();
     // What the mixer before this one handed over when the core rebuilt its sound (player.html: a new AudioContext after a
     // lost graphics context – Windows restarts its GPU process now and then): its song library, and the music that played
     // last, so fast-forward after the rebuild still has music instead of starting from nothing.
@@ -728,8 +736,15 @@ export class TurboMixer {
     } else if (m.type === 'sdat-ready') {
       if (!this.synth) this.synth = this.newSynth();
       if (this.key) this.synth.song(this.key);
+      this.waitSynth();
+      this.retarget();
     } else if (m.type === 'sdat') {
       if (!this.synth) this.synth = this.newSynth();
+      if (!m.pack && m.key) {
+        // the ROM has no such song (or it can't be read): nothing to wait for – what plays without the synthesizer
+        this.synNone.add(m.key);
+        if (m.key === this.key) this.synWait = 0;
+      }
       this.synth.add(m.key, m.pack);
       this.retarget();
     } else if (m.type === 'rom-track') {
@@ -914,6 +929,7 @@ export class TurboMixer {
     if (key == null || key === this.key) return;
     this.key = key;
     this.synth?.song(key);
+    this.waitSynth();
     // The key arrives a moment after the music changed (read every 100 ms, plus the sound’s own latency): a search
     // whose stretch reaches into that time may already have the new song at its end – it's dropped, not kept for the
     // old song. And the new stretch leaves out its first moments (the old song can still be fading there).
@@ -933,6 +949,17 @@ export class TurboMixer {
       this.emit({ type: 'turbo', on: true, loop: this.carry ? this.describe(this.carry) : null, changed: true, key, lib: !!this.carry?.lib && this.carry.key === key, kept: !!this.carry && this.carry === prev });
     }
     this.retarget();
+  }
+
+  /** The synthesizer has the song now playing, its pack on the way: wait for it (synWait). */
+  waitSynth() {
+    const key = this.key;
+    this.synWait = this.synth && /^m\d+$/.test(key || '') && !this.synNone.has(key) && this.synth.pendingKey === key ? this.k.synWait : 0;
+  }
+
+  /** Waiting for the synthesizer's pack of the song now playing (see synWait). */
+  synthComing() {
+    return this.synWait > 0 && !!this.synth && this.synth.pendingKey === this.key;
   }
 
   /** Copies a loop or bed found at 1× out of the ring (at most libLen of it), so its song can come back later. */
@@ -1436,8 +1463,8 @@ export class TurboMixer {
       this.ramp(this.syn, 0);
       return;
     }
-    if (ff && this.mode === 'music' && !this.paused && this.synth?.has(this.key)) {
-      // the song itself, synthesized: game sound and loops fade out
+    if (ff && this.mode === 'music' && !this.paused && (this.synth?.has(this.key) || this.synthComing())) {
+      // the song itself, synthesized: game sound and loops fade out (also while its pack is on the way – synWait)
       this.ramp(this.live, 0);
       this.ramp(this.loop, 0);
       this.ramp(this.syn, 1);
@@ -1797,6 +1824,7 @@ export class TurboMixer {
     this.clock += n;
     if (this.later.length) this.fileDue();
     if (this.hold > 0 && (this.hold -= n) <= 0) this.retarget();
+    if (this.synWait > 0 && (this.synWait -= n) <= 0) this.retarget(); // (no pack came: what plays without it)
     if (this.romResync > 0 && (this.romResync -= n) <= 0) this.retarget(this.k.romBack); // (no position came: back anyway)
     if (this.romHand > 0 && (this.romHand -= n) <= 0) this.handBack(null); // (couldn't line up: back anyway)
     if (this.rv.t > 0 && !this.romReady) this.retarget(); // (the track ended – a song that doesn't loop)

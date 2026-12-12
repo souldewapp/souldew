@@ -30,7 +30,8 @@
 //   snapnow                                                   from the inviter, once it measured the round trips and
 //                                                             every seat's game is everywhere: now the snaps and saves
 //   got                                                       to the inviter: every seat's save and running game is here
-//   go     {delay, rtc}                                       from the inviter: everybody starts the link host
+//   go     {delay, rtc, mic}                                  from the inviter: everybody starts the link host (mic:
+//                                                             every seat has DS_MIC_CAP – the microphone goes through)
 //   in     {s, f, k:[…]}                                      seat s's buttons from frame f on (u32 each) – also a
 //                                                             resend of any seat's, which any peer may answer
 //   need   {s, f}                                             "I miss seat s's buttons from frame f" (a gap)
@@ -87,7 +88,15 @@ export const DS_MAC_CAP = 'dsmac1';
 // at it. A seat with a cap only links when every seat says it has this (an older host would let that game level past it:
 // other consoles, and EXP the rule doesn't allow).
 export const HARDCAP_CAP = 'hardcap1';
+// … and from 3.3.3: the DS microphone (the "Blow into the microphone" key – the link host's LINK_MIC). An older engine
+// ignores that bit: a blow would change the consoles on every computer but its own. So the microphone only reaches a
+// session when every seat says it has this (the inviter's 'go' says so, and each peer checks it too); otherwise every
+// peer's link host drops the bit (no --mic) – the key then does nothing in that session, and nothing falls out of step.
+export const DS_MIC_CAP = 'dsmic1';
 const hasHardCap = (caps) => Array.isArray(caps) && caps.includes(HARDCAP_CAP);
+const hasMic = (caps) => Array.isArray(caps) && caps.includes(DS_MIC_CAP);
+/** Every seat of the DS session `st` has the microphone (DS_MIC_CAP), as this peer heard it. */
+const allMic = (st) => st.system === 'nds' && Array.isArray(st.seats) && st.seats.length > 0 && st.seats.every((s) => st.micOk?.[s] === true);
 const hasDsClock = (caps) => Array.isArray(caps) && caps.includes(DS_CLOCK_CAP) && caps.includes(DS_MAC_CAP);
 const DIAG_EVERY_MS = 10 * 1000; // a running session's state into the diagnostics (Help › "Save diagnostics")
 // A session the others are told about ('linked'): from the moment every seat said yes until it ends. While only invited,
@@ -313,12 +322,12 @@ export class LinkSessions {
     this._new({
       phase: 'inviting', sid: newSid(), kind, seats, host: this.me, sha1: { [this.me]: own.sha1 }, crc: { [this.me]: own.crc || null }, base: { [this.me]: seatBase(own.base) },
       accepted: {}, ready: {}, saves: {}, snaps: {}, missing: null, error: null, system: c.system, ended: null, route: {}, waiting: null, seamless: false,
-      wager: { offer: bet, accepts: {}, caps: { [this.me]: true } }, format: fmt, outcome: null, hardCapOk: { [this.me]: true },
+      wager: { offer: bet, accepts: {}, caps: { [this.me]: true } }, format: fmt, outcome: null, hardCapOk: { [this.me]: true }, micOk: { [this.me]: true },
     });
     const sid = this.state.sid;
     this.inviteTimer = setTimeout(() => this.state.sid === sid && this.state.phase === 'inviting' && this._fail('linkNoAnswer'), INVITE_TIMEOUT_MS);
     this.inviteTimer?.unref?.();
-    this._send({ t: 'invite', kind, seats, sha1: { [this.me]: own.sha1 }, crc: { [this.me]: own.crc || null }, base: { [this.me]: seatBase(own.base) }, system: c.system, caps: [WAGER_CAP, DS_CLOCK_CAP, DS_MAC_CAP, HARDCAP_CAP], wager: bet, format: fmt }, { relayToo: true, always: true });
+    this._send({ t: 'invite', kind, seats, sha1: { [this.me]: own.sha1 }, crc: { [this.me]: own.crc || null }, base: { [this.me]: seatBase(own.base) }, system: c.system, caps: [WAGER_CAP, DS_CLOCK_CAP, DS_MAC_CAP, HARDCAP_CAP, DS_MIC_CAP], wager: bet, format: fmt }, { relayToo: true, always: true });
   }
 
   /** Answer an invite – `wager`: the most this player puts in (less than offered: the wager is lowered for everybody). */
@@ -345,8 +354,9 @@ export class LinkSessions {
       st.wager.accepts[this.me] = stake;
     }
     (st.hardCapOk ||= {})[this.me] = true;
+    (st.micOk ||= {})[this.me] = true;
     this._set({ phase: 'preparing' });
-    this._send({ t: 'accept', sha1: { [this.me]: own.sha1 }, crc: { [this.me]: own.crc || null }, base: { [this.me]: seatBase(own.base) }, caps: [WAGER_CAP, DS_CLOCK_CAP, DS_MAC_CAP, HARDCAP_CAP], wager: stake }, { relayToo: true, always: true });
+    this._send({ t: 'accept', sha1: { [this.me]: own.sha1 }, crc: { [this.me]: own.crc || null }, base: { [this.me]: seatBase(own.base) }, caps: [WAGER_CAP, DS_CLOCK_CAP, DS_MAC_CAP, HARDCAP_CAP, DS_MIC_CAP], wager: stake }, { relayToo: true, always: true });
     this._resolve();
   }
 
@@ -586,6 +596,7 @@ export class LinkSessions {
         format: m.kind === 'battle' && ['single', 'double', 'multi'].includes(m.format) ? m.format : null,
         dsClock: hasDsClock(m.caps), // (the inviter's build links DS consoles the way this one does)
         hardCapOk: { [m.from]: hasHardCap(m.caps) },
+        micOk: { [m.from]: hasMic(m.caps) },
       });
     }
     if (m.sid !== st.sid) return;
@@ -603,6 +614,7 @@ export class LinkSessions {
       (st.base ||= {})[m.from] = seatBase(m.base?.[m.from]);
       st.accepted[m.from] = true;
       (st.hardCapOk ||= {})[m.from] = hasHardCap(m.caps);
+      (st.micOk ||= {})[m.from] = hasMic(m.caps);
       if (st.wager) {
         st.wager.caps[m.from] = Array.isArray(m.caps) && m.caps.includes(WAGER_CAP);
         st.wager.accepts[m.from] = Math.max(0, Math.floor(Number(m.wager) || 0));
@@ -660,7 +672,8 @@ export class LinkSessions {
     }
     if (m.t === 'go' && m.from === st.host) {
       this._step('go');
-      return this._start(m.delay, m.rtc);
+      // (the microphone: the inviter's word – an older inviter says nothing: none – and this peer's own check)
+      return this._start(m.delay, m.rtc, null, m.mic === true && allMic(st));
     }
     if (m.t === 'in' && st.phase === 'running') return this._toHost(m);
     if (m.t === 'in' && (st.phase === 'preparing' || st.phase === 'rejoining')) return this.early.length < 4096 && this.early.push(m); // (our host is still starting)
@@ -726,13 +739,14 @@ export class LinkSessions {
     // every console's clock in the session: the run's game clock (the host's rule – each player's game alone runs on it
     // too, shared/clock.mjs), one value for all of them – the partners take this one, never their own
     const rtc = linkRtc(Date.now(), this.rules()?.clock);
-    this._send({ t: 'go', delay, rtc });
+    const mic = allMic(st); // (DS_MIC_CAP: every seat's engine knows the microphone)
+    this._send({ t: 'go', delay, rtc, mic });
     this._step('go');
     this._set({ rtt: Math.round(rtt) });
-    this._start(delay, rtc);
+    this._start(delay, rtc, null, mic);
   }
 
-  async _start(delay, rtc, state = null) {
+  async _start(delay, rtc, state = null, mic = false) {
     const st = this.state;
     // the partners' saves may still be inflating (messages are handled as they come)
     const here = (s) => s === this.me || (typeof st.saves[s]?.b64 === 'string' && (!st.saves[s].state || typeof st.snaps[s]?.z === 'string'));
@@ -753,7 +767,7 @@ export class LinkSessions {
         cap: state ? capOf(st.levelCaps?.[slot]) : capOf(st.saves[slot]?.cap),
       }));
       this._step('start');
-      const r = await this._api('/api/link/start', { runId: this.runId, local: this.me, seats, delay, rtc, ...(state ? { state } : {}) });
+      const r = await this._api('/api/link/start', { runId: this.runId, local: this.me, seats, delay, rtc, mic: mic === true, ...(state ? { state } : {}) });
       this._step('started');
       this.hashes = {};
       // our game was running here: the player's picture switches to the link session – no new player, no restart
@@ -763,7 +777,7 @@ export class LinkSessions {
       const levelCaps = Object.fromEntries(seats.map((x) => [x.slot, x.cap]));
       // the wager every seat agreed to (each peer works it out from the same invite and accepts)
       const stake = st.wager ? agreedWager({ offer: st.wager.offer, seats: st.seats, host: st.host, accepts: st.wager.accepts, caps: st.wager.caps, cap: wagerRules(this.rules()).cap }) : 0;
-      this._set({ phase: 'running', id: r.id, delay, rtc, local: r.local, waiting: null, startedAt: Date.now(), seamless, models, levelCap, stake, rejoined: !!state });
+      this._set({ phase: 'running', id: r.id, delay, rtc, mic: mic === true, local: r.local, waiting: null, startedAt: Date.now(), seamless, models, levelCap, stake, rejoined: !!state });
       diag('link', { type: 'start', kind: st.kind, system: st.system, seats: st.seats, me: this.me, local: r.local, delay, seamless, rejoined: !!state,
         fromState: st.seats.filter((s) => !!snapOf(s)), route: st.route || null });
       // the battles: read from every seat's console from now on (a rejoin can't know what happened while it was away)
@@ -774,7 +788,7 @@ export class LinkSessions {
       }
       // what a reload / crash needs to come back into this session (docs/MULTIPLAYER.md › "Rejoin")
       // (models: a rejoining host must run every Game Boy seat on the console the others run it on)
-      store.set(REJOIN_KEY(this.runId), { sid: st.sid, kind: st.kind, seats: st.seats, host: st.host, sha1: st.sha1, crc: st.crc, delay, rtc, system: st.system, models, levelCaps, at: Date.now() });
+      store.set(REJOIN_KEY(this.runId), { sid: st.sid, kind: st.kind, seats: st.seats, host: st.host, sha1: st.sha1, crc: st.crc, delay, rtc, system: st.system, models, levelCaps, mic: mic === true, at: Date.now() });
       this.openSession(this.state);
       for (const m of this.early.splice(0)) this._toHost(m);
     } catch (e) {
@@ -845,7 +859,7 @@ export class LinkSessions {
     if (packed === null) return;
     clearTimeout(this.rejoinTimer);
     this.stats.rejoined = (this.stats.rejoined || 0) + 1;
-    this._start(st.delay, st.rtc, packed);
+    this._start(st.delay, st.rtc, packed, st.mic === true); // (the microphone as the session began)
   }
 
   // ---- while it runs ---------------------------------------------------------------------------------------------------

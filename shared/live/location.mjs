@@ -802,8 +802,10 @@ function readSong(m, read) {
  * `song` the song number the game keeps ('m<id>': HGSS SND_WORK.currentSeqNo, battles included – `playing`; Gen 1/2
  * the map's music wMapMusicSoundID / wMapMusic, Gen 3 sCurrentMapMusic, not a battle's – maps that share a song share
  * it), `map` the map the player is on ('p<gen>.<map>'), `expected` the music the map header names ('m<id>', HGSS – the
- * same numbers as `song`), `own` the song is the player's own (bicycle, surfing). Any of them may be null; never throws.
- * `ctx.state`: the live party reader's state (the 3DS games, see ctrMusicInfo).
+ * same numbers as `song`; Diamond, Pearl and Platinum, which have no song number: the key, so the mixer's synthesizer
+ * plays the map's own music in fast-forward – #116), `own` the song is the player's own (bicycle, surfing). Any of them
+ * may be null; never throws. `ctx.state`: the live party reader's state (the 3DS games, see ctrMusicInfo); `ctx.hour`:
+ * the game clock's hour, if known – from 20:00 to 3:59 a map's night music (gen4MusicNight), as the game plays it.
  */
 export function readMusicInfo(maps, entry, read, ctx = {}) {
   try {
@@ -811,7 +813,8 @@ export function readMusicInfo(maps, entry, read, ctx = {}) {
     const m = mapEntryFor(maps, entry);
     if (!m) return ctrMusicInfo(entry, read, ctx);
     const r = readLocation(maps, entry, read);
-    const music = r && m.musicTable ? maps.tables?.gen4Music?.[m.musicTable]?.[r.map] : null;
+    const night = Number.isInteger(ctx.hour) && (ctx.hour >= 20 || ctx.hour < 4);
+    const music = r && m.musicTable ? (night && maps.tables?.gen4MusicNight?.[m.musicTable]?.[r.map]) || maps.tables?.gen4Music?.[m.musicTable]?.[r.map] : null;
     const song = readSong(m, read);
     // a song of the player's own (bicycle, surfing) replaces the map's music on purpose: not a sign of a wrong address
     const own = !!song && (m.musicOwn || []).includes(Number(song.slice(1)));

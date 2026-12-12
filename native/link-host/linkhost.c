@@ -12,7 +12,7 @@
 //
 //   linkhost --solo --rom <game> [--sram <file>] [--state <file>] [--model dmg|cgb] [--mac xx:xx:xx:xx:xx:xx] [--clock S] [--ram ADDR:LEN]…
 //   linkhost --rom <seat0> [--rom <seat1> …] [--sram <file>|-]… [--state <file>|-]… [--model dmg|cgb]… [--patch <list>|-]…
-//            [--local k] [--net --delay D] [--rtc <unix ms>] [--ram ADDR:LEN]… [--load <file>]
+//            [--local k] [--net --delay D [--mic]] [--rtc <unix ms>] [--ram ADDR:LEN]… [--load <file>]
 //   tests:   [--record <file>] [--script <file>] [--bench FRAMES [--speed X] [--out dir] [--export dir]] [--backend NAME]
 //
 // Messages: native/common/protocol.h. Alone, the engine speaks retrohost's protocol (native/retro-host/retrohost.c):
@@ -55,7 +55,7 @@ struct start_args {
   const char *rom[LINK_MAX_SEATS], *sram[LINK_MAX_SEATS], *state[LINK_MAX_SEATS], *model[LINK_MAX_SEATS], *patch[LINK_MAX_SEATS];
   int nsram, nstate, nmodel, npatch;
   int local, delay;
-  bool net, solo;
+  bool net, solo, mic;
   int64_t rtc_ms;
   const char *load, *backend, *record, *script, *out, *export_dir, *mac, *clock;
   int bench;
@@ -86,6 +86,7 @@ static bool parse_args(int argc, char **argv, struct start_args *a, struct ram_s
     const char *k = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
     if (!strcmp(k, "--net")) { a->net = true; continue; }
     if (!strcmp(k, "--solo")) { a->solo = true; continue; }
+    if (!strcmp(k, "--mic")) { a->mic = true; continue; } // (every peer's engine knows LINK_MIC – session_allow_mic)
     if (!v) return false;
     i++;
     if (!strcmp(k, "--rom") && a->n < LINK_MAX_SEATS) a->rom[a->n++] = v;
@@ -307,6 +308,7 @@ static void go_link(uint8_t *p, uint32_t len) {
   }
   seat_game_free(&back);
   seats_formed(a.local, a.net, a.delay);
+  if (a.mic) session_allow_mic();
   if (a.script && !session_script(a.script)) host_log("link: --script not readable");
   state_loaded = -1;
   if (a.load) { // a rejoin: the session as the partners who stayed had it
@@ -561,7 +563,7 @@ int main(int argc, char **argv) {
   struct start_args a;
   if (!parse_args(argc - 1, argv + 1, &a, &rs) || a.n < 1 || (a.solo && a.n != 1)) {
     fprintf(stderr, "usage: linkhost --solo --rom <game> [--sram f] [--state f] [--model dmg|cgb] [--mac xx:xx:xx:xx:xx:xx] [--clock s] [--ram a:n]…\n"
-                    "       linkhost --rom <seat0> [--rom <seat1>…] [--sram f|-]… [--state f|-]… [--model dmg|cgb]… [--patch list|-]… [--local k] [--net --delay D] [--rtc ms] [--ram a:n]… [--load state]\n"
+                    "       linkhost --rom <seat0> [--rom <seat1>…] [--sram f|-]… [--state f|-]… [--model dmg|cgb]… [--patch list|-]… [--local k] [--net --delay D [--mic]] [--rtc ms] [--ram a:n]… [--load state]\n"
                     "       tests: [--record f] [--script f] [--bench frames [--speed x] [--out dir] [--export dir]] [--backend sameboy|mgba|melonds]\n");
     return 2;
   }
@@ -579,6 +581,7 @@ int main(int argc, char **argv) {
   }
   games_free(g, a.n);
   seats_formed(a.local, a.net, a.delay);
+  if (a.mic) session_allow_mic();
   if (a.record && !session_record(a.record)) host_die("--record: can't write %s", a.record);
   if (a.script && !session_script(a.script)) host_die("--script: not a recording of %d seats", a.n);
   if (a.load) { // a whole-session state (rejoin): every console, and the frame the session goes on from
