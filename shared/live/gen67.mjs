@@ -12,6 +12,7 @@
 
 import { summaryPk67 } from '../monstats.mjs';
 import { formSpriteId, formKind } from '../forms.mjs';
+import { foeOut, bytesSig } from './foeout.mjs';
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
@@ -583,7 +584,8 @@ function battleMons(bytes, stride, gen, blocks = BATTLE_BLOCKS) {
     const form = f > 0 && f < 32 && (formSpriteId(species, f) !== species || formKind(species, f, gen)) ? f : 0;
     const sent = SENT_OUT[gen] ? u16(bytes, o + SENT_OUT[gen]) : null;
     const pp = MOVE_PP[gen] ? [0, 1, 2, 3].reduce((s, k) => s + bytes[o + MOVE_PP[gen].at + k * MOVE_PP[gen].step], 0) : null;
-    out.push({ species, maxHp, hp, level, slot, block: i, exp: u32(bytes, o), sent, pp, ...(form ? { form } : {}) });
+    // (`sig`: the whole block – a trainer's Pokémon sent in gets its block written, one on the bench doesn't: foeOut)
+    out.push({ species, maxHp, hp, level, slot, block: i, exp: u32(bytes, o), sent, pp, sig: bytesSig(bytes, o, o + stride), ...(form ? { form } : {}) });
   }
   return out;
 }
@@ -710,6 +712,29 @@ function outByTable(entry, read, mons, mine, sig, state) {
 }
 
 /**
+ * The trainer's Pokémon that is out. Not the first one still standing – the AI picks the next one itself (Ultra Moon:
+ * Hau's Pikachu came after Popplio, the panel showed Noibat). Gen 6: the one sent out last
+ * (+0x152, as for the player's side – sentOutLast); where that doesn't single one out (a double battle's two leads) and
+ * in Gen 7 (not known there): foeOut – the lead, then the one that takes a hit or uses a move, after a knockout the one
+ * whose block is written as it is sent in. Down: it stays until the next one is sent, unless only one is left.
+ */
+function trainerFoe(entry, foes, sig, state) {
+  if (foes.length < 2) return foes[0];
+  const i = foeOut(foes.map((f) => ({ id: f.slot, hp: f.hp, pp: f.pp, sig: f.sig })), sig, state, 'g67Foe');
+  let foe = foes[i];
+  if (entry.gen === 6) {
+    if (state.g67FoeSent?.sig !== sig) state.g67FoeSent = { sig, sent: {}, last: null };
+    const s = sentOutLast(foes, state.g67FoeSent);
+    if (s) {
+      const up = foes.filter((f) => f.hp > 0);
+      foe = s.hp === 0 && up.length === 1 ? up[0] : s;
+      state.g67Foe.out = foe.slot;
+    }
+  }
+  return foe;
+}
+
+/**
  * The battle running now: { kind: 'wild' | 'trainer', enemy: { species, level, hp, maxHp }, active: { index, hp,
  * maxHp, guess? } | null } (the shape of shared/live/parse.mjs readLiveBattle) – or null outside battle. `party` maps
  * the player's battler to its party slot (species, level and max HP – the battle copy has no PID). `guess`: who is out
@@ -749,9 +774,10 @@ export function readGen67Battle(entry, read, party = null, state = {}) {
   }
   // the player's battlers, one per slot (Gen 7 reads 24 blocks: the first of a slot)
   const mine = mons.filter((x, i) => x.slot < 6 && mons.findIndex((y) => y.slot === x.slot) === i);
-  const foes = mons.filter((x) => x.slot >= 12);
+  // (the opponents the same way: one per slot)
+  const foes = mons.filter((x, i) => x.slot >= 12 && mons.findIndex((y) => y.slot === x.slot) === i);
   if (!kind || !mine.length || !foes.length) {
-    state.g67Out = state.g67Sent = state.g67Table = null;
+    state.g67Out = state.g67Sent = state.g67Table = state.g67Foe = state.g67FoeSent = null;
     return null;
   }
   const alike = (p, m) => p && p.species === m.species && p.level === m.level && p.maxHp === m.maxHp;
@@ -768,7 +794,7 @@ export function readGen67Battle(entry, read, party = null, state = {}) {
     me = outByChanges(mine, sig, state, partyIndex);
     guess = standing.length > 1;
   } else state.g67Out = null;
-  const foe = foes.find((x) => x.hp > 0) || foes[0];
+  const foe = kind === 'trainer' ? trainerFoe(entry, foes, sig, state) : foes.find((x) => x.hp > 0) || foes[0];
   const index = partyIndex(me);
   return {
     kind,

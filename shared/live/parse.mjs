@@ -11,6 +11,7 @@ import { catchRate3ds } from './catch3ds.mjs';
 import { QUETZAL_PK3 } from './quetzal.mjs';
 import { hackProfile } from '../hackprofiles.mjs';
 import { BATTLE_CODE5, gen5CodeFamily, validBattleCode5 } from './battle5.mjs';
+import { foeOut } from './foeout.mjs';
 import { gbPartyCheck, gbBaseFromRom, noteCheck, ownerOk } from './selfcheck.mjs';
 
 const hex = (v) => (typeof v === 'string' ? parseInt(v, 16) : Number(v));
@@ -2100,7 +2101,7 @@ export function battleCode5(entry) {
   if (entry?.gen !== 5 || !entry.scanOnly) return null;
   return BATTLE_CODE5[gen5CodeFamily(entry.match?.gameCode)] || null;
 }
-function findBytes(hay, needle) {
+function findBytes(hay, needle, max = 5) {
   const out = [];
   const n = needle.length;
   // (one plain pass over two bytes that aren't zero – RAM is mostly zeros: ~1 ms per MB)
@@ -2114,7 +2115,7 @@ function findBytes(hay, needle) {
     const s = i - k;
     for (let j = 0; j < n; j++) if (hay[s + j] !== needle[j]) continue outer;
     out.push(s);
-    if (out.length > 4) break; // (more than one is no answer anyway)
+    if (out.length >= max) break; // (more than one is no answer anyway)
   }
   return out;
 }
@@ -2284,6 +2285,7 @@ function battleDS(entry, read, T, state, party) {
     if (state.candidates?.length) retireCopies(read, size, entry.gen, T, state);
     state.battle = null;
     state.battleHp = state.activePid = state.g5order = state.g5foeOrder = state.g5ill = state.g5hpSig = null;
+    state.dsFoe = state.dsBmonAt = state.dsBmonScan = null;
     state.scan = null;
     state.candidates = null;
     return null;
@@ -2420,9 +2422,10 @@ function battleDS(entry, read, T, state, party) {
     state.battleStartSig = undefined;
     state.battle = null;
     state.battleHp = state.activePid = state.g5order = state.g5foeOrder = state.g5ill = state.g5hpSig = null;
+    state.dsFoe = state.dsBmonAt = state.dsBmonScan = null;
     return null;
   }
-  // The active opponent: first one still standing (trainers send them in order). Gen 5: the copies keep the HP the
+  // The active opponent: the one the battle has out (below). Gen 5: the copies keep the HP the
   // battle started with – who is still standing is in the battle's own structs (a trainer's first Pokémon stayed on
   // the panel at 0 HP while the next one fought).
   const structs = entry.gen === 5 ? gen5Structs(read, state, [...enemy.mons, ...party], copies) : null;
@@ -2435,9 +2438,13 @@ function battleDS(entry, read, T, state, party) {
   }
   const hpOf = (m) => hps?.get(m.pid) ?? m.hp;
   // (Gen 5: the battle order says who is out – gen5Foe; Diamond/Pearl/Platinum: the battle's own BattleMon of the
-  // opponent – foeOutDS)
-  const fi = structs ? gen5Foe(read, state, enemy.mons, hpOf, structs) : foeOutDS(entry, read, state, enemy.mons);
-  const foe = (fi !== null && enemy.mons[fi]) || enemy.mons.find((m) => hpOf(m) > 0) || enemy.mons[0];
+  // opponent – foeOutDS. Where neither tells: never "the first one still standing" – the AI picks the next one itself
+  // (Platinum showed another of the trainer's Pokémon than the one out): foeOut – the lead, then the one taking hits)
+  const bmonAt = structs ? null : dsBattleMons(entry, read, state, party, enemy.mons);
+  const fi = structs ? gen5Foe(read, state, enemy.mons, hpOf, structs) : foeOutDS(read, bmonAt, enemy.mons);
+  const seenOut = enemy.mons.length > 1 ? foeOut(enemy.mons.map((m) => ({ id: m.pid, hp: hpOf(m) })), enemy.sig, state, 'dsFoe') : 0;
+  if (fi !== null && enemy.mons[fi] && state.dsFoe) state.dsFoe.out = enemy.mons[fi].pid;
+  const foe = (fi !== null && enemy.mons[fi]) || enemy.mons[seenOut] || enemy.mons[0];
   // Active player mon. Where we know the battle mon struct, its PID says who is out – a switch shows at once.
   // Otherwise: the last one whose HP changed in this battle (it took the hit – that follows a switch), else the
   // first one standing (the lead unless it fainted).
@@ -2476,7 +2483,7 @@ function battleDS(entry, read, T, state, party) {
     : { species: foe.species, shiny: foe.shiny, moves: foe.moves, ...(foe.form ? { form: foe.form } : {}) };
   state.battle = {
     kind: enemy.mons.length > 1 || foe.key.split('-')[1] !== tid ? 'trainer' : 'wild',
-    enemy: { ...look, level: foe.level, hp: foeHp ?? foe.hp, maxHp: foe.maxHp, ...(structs ? foeStatus5(structs.get(foe.pid)) : foeStatusDS(entry, read, state, foe)) },
+    enemy: { ...look, level: foe.level, hp: foeHp ?? foe.hp, maxHp: foe.maxHp, ...(structs ? foeStatus5(structs.get(foe.pid)) : foeStatusDS(read, bmonAt, foe)) },
     active,
     // the battle's own party copy: HP and status conditions as they are now (the save party gets them at the end)
     party: live && live.map((m) => ({ pid: m.pid, hp: m.hp, maxHp: m.maxHp, status: m.status })),
@@ -2488,16 +2495,70 @@ function battleDS(entry, read, T, state, party) {
 }
 
 /**
+ * Diamond/Pearl/Platinum: where the battle's BattleMon array starts (battler 0's, 0xC0 bytes each – foeOutDS and
+ * foeStatusDS read it) – addresses.json battleActive (battler 0's personality at +0x68, from the save data) while
+ * battler 0 there is one of the player's Pokémon, or battler 1 or 3 one of the opponent's. That place is the
+ * community's for Platinum (not checked against the decomp or live), and the battle's heap may lie elsewhere in another
+ * language: where it holds nothing of this battle, the array is looked for – a BattleMon of one of the team
+ * (personality, species) with one of this opponent's party behind it as battler 1 – 1 MB of RAM a poll while a trainer
+ * battle goes on, kept for the battle (a pass that finds none waits 5 s). A Platinum trainer battle showed another of
+ * the trainer's Pokémon than the one out (Discord report, 3.3.2). → the address, or null.
+ */
+const DS_BMON_STEP = 0x100000;
+function dsBattleMons(entry, read, state, party, mons) {
+  const off = entry.gen === 4 && !entry.battleMons ? entry.battleActive?.pidOffsetFromSaveBase : null;
+  if (!off || !party?.length) return null;
+  const ours = (at) => {
+    const b = at ? read(at, BMON) : null;
+    const m = b && battleMonAt(b, 0);
+    return !!m && saneBattleMon(m) && party.some((p) => p.pid === m.pid);
+  };
+  // (or one of this opponent's party as battler 1 or 3 there)
+  const theirs = (at) => [1, 3].some((i) => {
+    const b = at ? read(at + i * BMON, BMON) : null;
+    const m = b && battleMonAt(b, 0);
+    return !!m && saneBattleMon(m) && mons.some((x) => x.pid === m.pid);
+  });
+  const fixed = state.saveBase ? state.saveBase + hex(off) - 0x68 : null;
+  if (ours(fixed) || theirs(fixed)) return fixed;
+  if (state.dsBmonAt && ours(state.dsBmonAt)) return state.dsBmonAt;
+  state.dsBmonAt = null;
+  if (mons.length < 2) return null;
+  const sc = state.dsBmonScan || (state.dsBmonScan = { off: 0, wait: 0 });
+  if (Date.now() < sc.wait) return null;
+  const ram = read(0x02000000 + sc.off, Math.min(DS_BMON_STEP + 0x200, 0x400000 - sc.off));
+  const foes = new Map(mons.map((m) => [m.pid, m.species]));
+  for (const p of ram ? party : []) {
+    const needle = Uint8Array.of(p.pid & 0xff, (p.pid >>> 8) & 0xff, (p.pid >>> 16) & 0xff, p.pid >>> 24);
+    // (a team member's personality also stands in the save's party and the battle's copies of it: every place)
+    for (const h of findBytes(ram, needle, 64)) {
+      const o = h - 0x68;
+      if (o < 0 || o + 2 * BMON > ram.length) continue;
+      const me = battleMonAt(ram, o);
+      const foe = battleMonAt(ram, o + BMON);
+      if (me.species !== p.species || !saneBattleMon(me) || !saneBattleMon(foe) || foes.get(foe.pid) !== foe.species) continue;
+      state.dsBmonAt = 0x02000000 + sc.off + o;
+      state.dsBmonScan = null;
+      return state.dsBmonAt;
+    }
+  }
+  sc.off += DS_BMON_STEP;
+  if (sc.off >= 0x400000) {
+    sc.off = 0;
+    sc.wait = Date.now() + 5000;
+  }
+  return null;
+}
+
+/**
  * Diamond/Pearl/Platinum: which of a trainer's Pokémon is out – battler 1's BattleMon, or battler 3's in a double battle
  * once 1 is down (the structs foeStatusDS reads; a struct counts only with a PID of this opponent's party – before the
  * battle's Pokémon are sent out it holds the previous battle's). Not "the first one still standing": the AI picks the
- * next one itself. The one out stays (at 0 HP) until the next one is sent, unless only one is left standing.
- * → the index into `mons`, or null when it can't be told.
+ * next one itself. The one out stays (at 0 HP) until the next one is sent, unless only one is left standing. `at`: where
+ * the array starts (dsBattleMons). → the index into `mons`, or null when it can't be told.
  */
-function foeOutDS(entry, read, state, mons) {
-  const off = entry.gen === 4 && !entry.battleMons ? entry.battleActive?.pidOffsetFromSaveBase : null;
-  if (!off || !state.saveBase || mons.length < 2) return null;
-  const at = state.saveBase + hex(off) - 0x68;
+function foeOutDS(read, at, mons) {
+  if (!at || mons.length < 2) return null;
   const outs = [];
   for (const i of [1, 3]) {
     const b = read(at + i * BMON, BMON);
@@ -2557,16 +2618,15 @@ const foeStatus5 = (x) => (x && x.status !== undefined ? { status: x.status } : 
 /**
  * The opponent's status condition in Diamond/Pearl/Platinum. The heap copies don't get it during the battle (checked live
  * in Pearl: a wild Starly put to sleep stays at 0 in its copy), the battle's own BattleMon does – the struct the ball
- * formula reads (pokeplatinum BattleScript_CalcCatchShakes: battleMons[defender].status). The array sits where
- * addresses.json battleActive puts battler 0 (its personality at +0x68), 0xC0 bytes per battler (HGSS's layout,
- * pokeplatinum include/battle/battle_mon.h – checked live in Pearl: the Starly as battler 1 with status 1 after Spore).
+ * formula reads (pokeplatinum BattleScript_CalcCatchShakes: battleMons[defender].status). The array sits at `at`
+ * (dsBattleMons – where addresses.json battleActive puts battler 0, its personality at +0x68), 0xC0 bytes per battler
+ * (HGSS's layout, pokeplatinum include/battle/battle_mon.h – checked live in Pearl: the Starly as battler 1 with status 1
+ * after Spore).
  * Only a struct with the opponent's PID counts (battler 1, or 3 in a double battle); none gives no status rather than a
  * stale one.
  */
-function foeStatusDS(entry, read, state, foe) {
-  const off = entry.gen === 4 && !entry.battleMons ? entry.battleActive?.pidOffsetFromSaveBase : null;
-  if (!off || !state.saveBase) return {};
-  const at = state.saveBase + hex(off) - 0x68;
+function foeStatusDS(read, at, foe) {
+  if (!at) return {};
   for (const i of [1, 3]) {
     const b = read(at + i * BMON, BMON);
     const m = b && battleMonAt(b, 0);
