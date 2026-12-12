@@ -831,6 +831,7 @@ export function locateCtrBag(entry, mem, state) {
   if (L?.kind !== 'ctr' || typeof mem?.watch !== 'function' || !state) return Promise.resolve(null);
   if (state.ctrBagSearch) return state.ctrBagSearch;
   const run = async () => {
+    if (state.ctrPcRead) await state.ctrPcRead.catch(() => {}); // (gen67.mjs readCtrPc takes four of the regions for a moment)
     const hits = new Map(); // base → how
     let windows = 0;
     let why = null;

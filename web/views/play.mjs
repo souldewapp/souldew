@@ -16,7 +16,7 @@ import { applyCheat, cheatsFor, cheatBlock, cheatAllowed, bagLayoutKey, CHEATS, 
 import { CheatMenu, cheatConfirmText, cheatDoneText, cheatFailText } from './cheatmenu.mjs';
 import { DeathReveal, effectiveSpeed } from '../lib/reveal.mjs';
 import { MusicKeyTracker } from '/shared/live/location.mjs';
-import { probeGen67, runningVersion, locateCtrParty } from '/shared/live/gen67.mjs';
+import { probeGen67, runningVersion, locateCtrParty, readCtrPc, pcReadDue, pcCandidates } from '/shared/live/gen67.mjs';
 import { PlayHome } from './playhome.mjs';
 import { PartyGrid } from './party.mjs';
 import { PartnerScreens, PartnerTiles, usePartnerLayout, useScreenShare } from './partnerscreen.mjs';
@@ -487,6 +487,7 @@ export function GameSession({ session, mode }) {
   // battles that ended without one (web/lib/missed.mjs) and the questions about them waiting for an answer.
   const [questions, setQuestions] = useState([]); // MissedTracker records + their area – the first open one is asked
   const monKeys = useRef(null);
+  const pcNoted = useRef(false); // the PC was there when the keys were noted (noteMons)
   const missedTr = useRef(null);
   if (!missedTr.current) missedTr.current = new MissedTracker();
   // One more look for the team (ticket #98): X/Y and Omega Ruby/Alpha Sapphire may keep their party where souldew
@@ -497,9 +498,18 @@ export function GameSession({ session, mode }) {
   // "I caught it" and souldew still doesn't see it: the board's own manual entry for that area ({ area, species, q, made })
   const [manualFor, setManualFor] = useState(null);
   const liveRead = useRef({ boxes: false, party: 0 }); // does the live read see the PC; party size (a full one sends a catch there)
-  const noteMons = (mons) => {
+  const noteMons = (mons, pc = null) => {
     const known = mons.filter((m) => m?.key);
-    if (!monKeys.current) return void (monKeys.current = new Set(known.map((m) => m.key))); // the team we started with
+    if (!monKeys.current) {
+      pcNoted.current = !!pc;
+      return void (monKeys.current = new Set(known.map((m) => m.key))); // the team we started with
+    }
+    // (the PC the first time it comes – the 3DS games' a while after the team, gen67.mjs readCtrPc: what it held then was
+    // there before, no catch of a battle that just ended)
+    if (pc && !pcNoted.current) {
+      pcNoted.current = true;
+      for (const m of pc) if (m?.key) monKeys.current.add(m.key);
+    }
     for (const m of known) {
       if (monKeys.current.has(m.key)) continue;
       monKeys.current.add(m.key);
@@ -1225,6 +1235,8 @@ export function GameSession({ session, mode }) {
       let lastBalls = 0; // when the bag was last looked at for Poké Balls
       let fightBalls = null; // 3DS: did the bag hold a ball when this wild battle began? (false: no – #78)
       let ballsOut = null; // 3DS: the Poké Balls in the bag, read outside battles every few seconds: { n, at }
+      let wildEndAt = 0; // when the last wild battle ended (3DS: the PC is read often for a while after it – gen67.mjs pcReadDue)
+      let pcNote = ''; // 3DS: the last PC read as the diagnostics have it
       setFeatures(null);
       // "Re-sync from game" (the team panel, #91): the reader starts over as if the game had just been opened – the team,
       // the PC and the places souldew found them at are read anew – and the next snapshot matches the run with them (an
@@ -1352,20 +1364,32 @@ export function GameSession({ session, mode }) {
                   .then((r) => r && diag('live', { type: 'ctrPartySearch', why, ...r }), () => {});
               };
               // (Gen 7 too since 3.2.3 – gen67.mjs headedPartyAt; not checked in a real Gen 7 game yet)
-              const canSearch = entry.gen >= 6 && e.watch && !inBattle && !state.g67Search && !state.ctrBagSearch && (ctrNoTeam.searches || 0) < 6;
+              const canSearch = entry.gen >= 6 && e.watch && !inBattle && !state.g67Search && !state.ctrBagSearch && !state.ctrPcRead && (ctrNoTeam.searches || 0) < 6;
+              // the PC (gen67.mjs readCtrPc): with a full team a catch goes there (#89) – read once the team is there, every
+              // few seconds for a while after a wild battle that ended with a full team (also in the next battle: a catch
+              // counts for its battle only when it shows before the battle after it is over – web/lib/missed.mjs), otherwise
+              // once a minute
+              const pcKnown = !!e.watch && pcCandidates(ent, state).length > 0;
+              const readPc = (why) => readCtrPc(ent, { read: e.read, watch: e.watch }, state).then((r) => {
+                const note = r ? JSON.stringify([r.found, r.version ?? null, r.why ?? null]) : '';
+                if (r && note !== pcNote) diag('live', { type: 'ctrPc', why, ...r });
+                if (r) pcNote = note;
+              }, () => {});
               // ticket #98: asked for (a wild battle ended, a question is about to be asked, "I caught it") – searched now,
-              // whatever the address read holds; readGen67 moves to a found party that has a Pokémon new to the team
+              // whatever the address read holds; readGen67 moves to a found party that has a Pokémon new to the team. The
+              // PC is read first: a full team's catch is there (a question waits for this too – web/lib/missed.mjs)
               const pc = partyCheck.current;
-              pc.can = entry.gen === 6 && !!e.watch;
-              if (pc.can && pc.want > pc.start && Date.now() - pc.start > 8000 && !inBattle && !state.g67Search && !state.ctrBagSearch && hereNow && !e.paused?.()) {
+              pc.can = !!e.watch && (entry.gen === 6 || pcKnown);
+              if (pc.can && pc.want > pc.start && Date.now() - pc.start > 8000 && !inBattle && !state.g67Search && !state.ctrBagSearch && !state.ctrPcRead && hereNow && !e.paused?.()) {
                 const start = (pc.start = Date.now());
                 ctrNoTeam.searched = start;
-                locateCtrParty(ent, { read: e.read, watch: e.watch }, state, { team: lastTeam })
-                  .then((r) => r && diag('live', { type: 'ctrPartySearch', why: 'recheck', ...r }), () => {})
+                (pcKnown && res?.party?.length ? readPc('recheck') : Promise.resolve())
+                  .then(() => entry.gen === 6 && locateCtrParty(ent, { read: e.read, watch: e.watch }, state, { team: lastTeam })
+                    .then((r) => r && diag('live', { type: 'ctrPartySearch', why: 'recheck', ...r }), () => {}))
                   .finally(() => {
                     if (pc.start === start) pc.done = Date.now();
                   });
-              }
+              } else if (isRun && pcKnown && res?.party?.length && !e.paused?.() && pcReadDue(ent, state, Date.now(), { party: res.party, wildEnd: wildEndAt })) readPc('poll'); // (in a battle too: the last catch of a quick DexNav chain shows before the next battle is over)
               if (res?.party?.length) {
                 if (ctrNoTeam.told && !ctrNoTeam.found) diag('live', { type: 'ctrTeamFound', after: Math.round((Date.now() - ctrNoTeam.since) / 1000), version: state.g67 != null ? entry.partyAddrs?.[state.g67]?.version || null : null, found: state.g67Extra?.[0]?.addr && state.g67 >= (entry.partyAddrs?.length || 0) ? state.g67Extra[0].addr : null, runs: state.ctrVersion ?? null });
                 ctrNoTeam.found = true;
@@ -1414,11 +1438,14 @@ export function GameSession({ session, mode }) {
               // "not caught": it may still be running, #21)
               const ended = isRun ? missedTr.current.see(fight, Date.now(), hereNow, { unsure: battleEndUnsure(state) }) : null;
               if (ended) wildEndRef.current?.(ended);
-              if (ended && entry.gen === 6) partyCheck.current.want = Date.now(); // (the party looked for again – ticket #98)
+              if (ended) {
+                wildEndAt = Date.now();
+                if (partyCheck.current.can) partyCheck.current.want = wildEndAt; // (the party and the PC looked at again – ticket #98, #89)
+              }
               setDemo(!!seen && !fight);
               inBattle = !!seen;
-              noteMons([...res.party, ...(res.boxes || []), ...(res.box || [])]);
-              liveRead.current = { boxes: Array.isArray(res.boxes) || Array.isArray(res.box), party: res.party.length }; // (Gen 1: the box chosen in the PC – where a catch with a full team goes)
+              noteMons([...res.party, ...(res.boxes || []), ...(res.box || [])], res.boxes || res.box || null);
+              liveRead.current = { boxes: Array.isArray(res.boxes) || Array.isArray(res.box), party: res.party.length }; // (Gen 1: the box chosen in the PC, the 3DS games: the PC read last – where a catch with a full team goes)
               setLiveState({ status: 'live', entry: entry.name });
               if (Number.isInteger(entry.gen)) setLiveGen((g) => (g === entry.gen ? g : entry.gen));
               setLiveGame((g) => (g === entry.id ? g : entry.id || ''));
@@ -1480,7 +1507,7 @@ export function GameSession({ session, mode }) {
                 const balls = readBalls(ent, e.read, state);
                 if (balls > 0) bw.seen(party.filter((m) => m?.key && m.maxHp > 0 && m.hp === 0).map((m) => m.key));
                 // a 3DS bag that isn't where souldew knows it: searched for nearby, at most once a minute
-                else if (balls === null && ent.platform === '3ds' && e.watch && !state.g67Search && Date.now() - (state.ctrBagSearched || 0) > 60000) {
+                else if (balls === null && ent.platform === '3ds' && e.watch && !state.g67Search && !state.ctrPcRead && Date.now() - (state.ctrBagSearched || 0) > 60000) {
                   state.ctrBagSearched = Date.now();
                   locateCtrBag(ent, { read: e.read, watch: e.watch }, state).then((r) => r && diag('live', { type: 'ctrBagSearch', ...r }), () => {});
                 }

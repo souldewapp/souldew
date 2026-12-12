@@ -113,6 +113,11 @@ export function pk6Mon(raw, gen) {
   if (isEgg ? level > 100 || hp > maxHp : level < 1 || level > 100 || !maxHp || hp > maxHp) return null;
   // the five other stats – a struct being rewritten reads as words far above any real stat
   for (let o = 0xf2; o < 0xfe; o += 2) if (u16(d, o) > 999) return null;
+  return { ...boxFields(d, gen, species, isEgg), status: statusCode(status), level, hp, maxHp };
+}
+
+/** What a decrypted PK6/PK7 holds outside the party stats (the PC keeps only that). */
+function boxFields(d, gen, species, isEgg) {
   const pid = u32(d, 0x18);
   const tid = u16(d, 0x0c);
   const sid = u16(d, 0x0e);
@@ -124,7 +129,6 @@ export function pk6Mon(raw, gen) {
     metLocation: u16(d, 0xda), eggLocation: u16(d, 0xd8), metLevel: d[0xdd] & 0x7f,
     gender: ['M', 'F', '-'][(formByte >> 1) & 3] || '-',
     shiny: ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xffff)) >>> 0) < 16,
-    status: statusCode(status), level, hp, maxHp,
     // nature, ability, IVs, EVs (shared/monstats.mjs)
     summary: summaryPk67(d, gen),
   };
@@ -350,6 +354,7 @@ export function locateCtrParty(entry, mem, state, { team = null } = {}) {
   if ((entry?.gen !== 6 && entry?.gen !== 7) || typeof mem?.watch !== 'function' || !state) return Promise.resolve(null);
   if (state.g67Search) return state.g67Search;
   const run = async () => {
+    if (state.ctrPcRead) await state.ctrPcRead.catch(() => {}); // (the PC read takes four of the regions for a moment)
     const hits = new Map(); // addr → party
     let windows = 0;
     let why = null;
@@ -427,7 +432,8 @@ function regionSig(b) {
  *    the diagnostics.
  *  - A place that holds the locked team and more, and just changed, wins at once ('grew': a catch the locked place
  *    doesn't show). `state.g67Extra`: party objects found in the heap (locateCtrParty), read like the known addresses.
- * @returns {{party, badges?, version}|null}
+ * `state.ctrPc` (readCtrPc): the PC read last – its Pokémon go along as `box` (pcCatches).
+ * @returns {{party, badges?, version, box?}|null}
  */
 export function readGen67(entry, read, state = {}) {
   // (a party object found by locateCtrParty is read next to the known addresses)
@@ -469,7 +475,12 @@ export function readGen67(entry, read, state = {}) {
   const owner = new Set((lock0?.party || []).map(tidSid));
   for (const c of cands) if (c.party && c.a.found && c !== lock0 && owner.size && !c.party.some((m) => owner.has(tidSid(m)))) c.party = null;
   const valid = cands.filter((c) => c.party);
-  if (!valid.length) return null;
+  if (!valid.length) {
+    // (no team for a few polls – the title screen, a reset, another save loaded: the PC read before is no more)
+    if ((state.g67None = (state.g67None || 0) + 1) >= 5) state.ctrPc = null;
+    return null;
+  }
+  state.g67None = 0;
   const pref = state.ctrVersion ? cands.find((c) => c.a.version === state.ctrVersion && c.party) : null;
   const lock = lock0;
   let pick;
@@ -519,11 +530,193 @@ export function readGen67(entry, read, state = {}) {
   state.g67Shrink = null;
   state.g67Len = party.length;
   const res = { party, version: a.version || null };
+  // (the PC as read last – readCtrPc: a catch sent there with a full team, #89)
+  const box = pcCatches(state, party);
+  if (box) res.box = box;
   if (a.badges) {
     const b = read(hex(a.badges), 1);
     if (b) res.badges = popcount(b[0]);
   }
   return res;
+}
+
+// ---- the PC boxes ----------------------------------------------------------------------------------------------------
+// With six Pokémon in the team a catch goes straight to the PC – and souldew read only the team, so the catch never
+// counted until the player took it into the team (#89, Alpha Sapphire; a DexNav chain fills the team fast). The save
+// data keeps the PC in the game's memory: every slot of every box back to back, 232 bytes each (the PK6/PK7 box data,
+// encrypted like the party's, no party stats) – 31 boxes in X/Y and Omega Ruby/Alpha Sapphire, 32 in Sun/Moon and Ultra
+// Sun/Ultra Moon. An empty slot holds the encrypted blank (encryption constant 0, species 0, the checksum right – it
+// reads "Egg" as its nickname). Addresses (addresses.json partyAddrs[].box): PKMN-NTR's (fa-dx, boxOff) for X/Y 1.5,
+// Omega Ruby/Alpha Sapphire 1.4, Sun/Moon and Ultra Sun/Ultra Moon, the party addresses of the same table being the ones
+// souldew reads; 1.0 moved by the same distance as the party, the badges and the bag. Checked live in Y 1.0 (0x08C861B8)
+// and Omega Ruby 1.0 (0x08C9A144), US cartridges, no save yet (the title screen): exactly 31 × 30 blank slots there,
+// an object's vtable right in front and the next one's right after – readCtrPc found them there and turned the other
+// update's address down. A catch landing there was NOT seen live (no save with a full team at hand), and Sun/Moon and
+// Ultra Sun/Ultra Moon NOT CHECKED in a game at all (no ROM): the PC is taken only where nearly every slot reads as one
+// (pcFromBytes), so a wrong address reads as "no PC" – the team alone, as before.
+// The PC is 210 KB – four of the sixteen 64 KB regions the 3DS player reads – so it isn't read on every poll like the
+// team: readCtrPc reads it on demand (the play view: once the team is there, every few seconds for a while after a wild
+// battle that ended with a full team, before a "not caught?" question and otherwise once a minute). It is handed on as
+// `box` (catches only), never as `boxes` (the whole PC): a Pokémon deposited since the last read is in neither.
+export const PC_BOXES = { 6: 31, 7: 32 };
+const PC_SLOTS_PER_BOX = 30;
+/** Slots that may fail their checksum while the rest reads as a PC (a Bad Egg or two, a slot the game is writing). */
+const PC_BAD = 8;
+/** Bytes of the whole PC of a generation-`gen` game (0: none). */
+export const pcBytes = (gen) => (PC_BOXES[gen] || 0) * PC_SLOTS_PER_BOX * BOX_SIZE;
+
+/**
+ * One PC slot (232 bytes): 'empty' (the blank), a Pokémon or null (no slot of a PC: fails its checksum, all zeros, a
+ * species the game doesn't have).
+ */
+export function pcSlot(raw, gen) {
+  if (!raw || raw.length < BOX_SIZE || raw.every((b) => b === 0)) return null;
+  const { data: d, checksumOk } = decryptPK6(raw.subarray(0, BOX_SIZE));
+  if (!checksumOk) return null;
+  const species = u16(d, 0x08);
+  if (!species) return 'empty'; // (the blank – or whatever else the game leaves in a slot it emptied, its checksum right)
+  if (species > (gen >= 7 ? 807 : 721)) return null;
+  return boxFields(d, gen, species, !!(u32(d, 0x74) & 0x40000000));
+}
+
+/**
+ * The PC in `b` (pcBytes(gen) read at the PC's address): → { mons: [{ …, box, slot, level: null, hp: null, … }], bad }
+ * – or null when it isn't one: more than a few slots fail (another update's address, memory not set up yet – zeros),
+ * or not a single slot is the blank or a Pokémon.
+ */
+export function pcFromBytes(b, gen) {
+  const n = pcBytes(gen);
+  if (!b || !n || b.length < n) return null;
+  const mons = [];
+  let bad = 0;
+  let good = 0;
+  for (let i = 0; i < n / BOX_SIZE; i++) {
+    const m = pcSlot(b.subarray(i * BOX_SIZE, (i + 1) * BOX_SIZE), gen);
+    if (!m) {
+      if (++bad > PC_BAD) return null;
+      continue;
+    }
+    good++;
+    if (m === 'empty') continue;
+    // (the same Pokémon twice: read while the game moves it – the second one is no Pokémon of its own)
+    if (mons.some((x) => x.key === m.key && x.ec === m.ec)) continue;
+    mons.push({ ...m, box: Math.floor(i / PC_SLOTS_PER_BOX), slot: i % PC_SLOTS_PER_BOX, status: 0, level: null, hp: null, maxHp: null });
+  }
+  return good ? { mons, bad } : null;
+}
+
+/** The PC's address of each update a game may run, the most likely first: the one read last, the team's, the running one. */
+export function pcCandidates(entry, state = {}) {
+  const all = (entry?.partyAddrs || []).filter((a) => a.box).map((a) => ({ addr: hex(a.box), version: a.version || null }));
+  // (the update whose address holds the team – none when it is a party object the heap search found)
+  const lock = state.g67 != null ? entry.partyAddrs?.[state.g67] : null;
+  const rank = (c) => (c.addr === state.ctrPcAt ? 0 : lock && c.version === (lock.version || null) ? 1 : state.ctrVersion && c.version === state.ctrVersion ? 2 : 3);
+  return all.map((c, i) => ({ c, i })).sort((x, y) => rank(x.c) - rank(y.c) || x.i - y.i).map((x) => x.c);
+}
+
+/** The ≤ 64 KB windows the 3DS player reads the PC at `addr` in. */
+export function pcWindows(addr, gen) {
+  const out = [];
+  const n = pcBytes(gen);
+  for (let o = 0; o < n; o += 0x10000) out.push({ addr: (addr + o) >>> 0, len: Math.min(0x10000, n - o), name: 'pc' });
+  return out;
+}
+
+/** After a wild battle that ended with a full team, the PC is read this often … */
+export const PC_AFTER_BATTLE_MS = 4000;
+/** … for this long (the Pokédex entry and the nickname screen come first – MISSED_WAIT_3DS gives them a minute) … */
+export const PC_AFTER_BATTLE_FOR = 90000;
+/** … and otherwise this often (a gift sent there, a catch made while souldew looked elsewhere). */
+export const PC_IDLE_MS = 60000;
+/** Not read yet (or not a PC the last time): tried again this often – after a few tries, only every PC_IDLE_MS. */
+export const PC_RETRY_MS = 10000;
+
+/**
+ * Is a read of the PC due at `now`? `party`: the team as read now (a full one sends a catch to the PC); `wildEnd`: when
+ * the last wild battle ended (or 0). Never while a read or a search of the heap runs (they share the 16 regions).
+ */
+export function pcReadDue(entry, state, now, { party = null, wildEnd = 0 } = {}) {
+  if (!pcCandidates(entry, state).length || state.ctrPcRead || state.g67Search || state.ctrBagSearch) return false;
+  const since = now - (state.ctrPcTried || 0);
+  if (!state.ctrPc) return since >= ((state.ctrPcFails || 0) < 3 ? PC_RETRY_MS : PC_IDLE_MS);
+  if ((party?.length || 0) >= 6 && wildEnd && now - wildEnd < PC_AFTER_BATTLE_FOR) return since >= PC_AFTER_BATTLE_MS;
+  return since >= PC_IDLE_MS;
+}
+
+/**
+ * Read the PC of a running 3DS game (`mem.watch(regions, key)` lets the 3DS player read more memory and resolves once it
+ * has – see locateCtrParty): the address of the update the team was found at first, the others after it; the first one
+ * that reads as a PC (pcFromBytes) is kept for the session. state.ctrPc = { mons, at, addr, version } (null: no PC read –
+ * the play view then asks no "not caught?" about a battle that ended with a full team, as before). The windows are let
+ * go afterwards. Several calls at once share one read.
+ * → { found: hex | null, version?, mons?, bad?, why?, tried } for the diagnostics.
+ */
+export function readCtrPc(entry, mem, state) {
+  if ((entry?.gen !== 6 && entry?.gen !== 7) || typeof mem?.watch !== 'function' || !state) return Promise.resolve(null);
+  if (state.ctrPcRead) return state.ctrPcRead;
+  const cands = pcCandidates(entry, state);
+  if (!cands.length || state.g67Search || state.ctrBagSearch) return Promise.resolve(null);
+  state.ctrPcTried = Date.now();
+  const run = async () => {
+    const tried = [];
+    const name = (a) => `0x${a.toString(16).toUpperCase()}`;
+    try {
+      for (const c of cands) {
+        const wins = pcWindows(c.addr, entry.gen);
+        if (!(await mem.watch(wins, 'pc'))) {
+          tried.push({ at: name(c.addr), why: 'noMemory' });
+          break; // (the regions are taken – another read comes later)
+        }
+        const parts = wins.map((w) => mem.read(w.addr, w.len));
+        if (parts.some((p, k) => !p || p.length < wins[k].len)) {
+          tried.push({ at: name(c.addr), why: 'unread' }); // (not mapped – not this update's memory)
+          continue;
+        }
+        const b = new Uint8Array(pcBytes(entry.gen));
+        wins.forEach((w, k) => b.set(parts[k].subarray(0, w.len), w.addr - c.addr));
+        const pc = pcFromBytes(b, entry.gen);
+        if (!pc) {
+          tried.push({ at: name(c.addr), why: 'invalid' });
+          continue;
+        }
+        state.ctrPc = { mons: pc.mons, at: Date.now(), addr: c.addr, version: c.version };
+        state.ctrPcAt = c.addr;
+        state.ctrPcFails = 0;
+        return { found: name(c.addr), version: c.version, mons: pc.mons.length, bad: pc.bad, tried };
+      }
+    } finally {
+      await mem.watch([], 'pc');
+    }
+    const why = tried.at(-1)?.why || 'none';
+    // (no room for the regions right now says nothing about the PC: what was read before stays, tried again soon)
+    if (why === 'noMemory') return { found: null, why, tried };
+    state.ctrPc = null;
+    state.ctrPcFails = (state.ctrPcFails || 0) + 1;
+    return { found: null, why, tried };
+  };
+  state.ctrPcRead = run().finally(() => {
+    state.ctrPcRead = null;
+  });
+  return state.ctrPcRead;
+}
+
+/** The trainer IDs (TID-SID) most of the team has – the player's own (a traded Pokémon has another one's). */
+function ownersOf(party) {
+  const n = new Map();
+  for (const m of party || []) if (!m.isEgg) n.set(tidSid(m), (n.get(tidSid(m)) || 0) + 1);
+  const top = Math.max(0, ...n.values());
+  return new Set([...n].filter(([, c]) => c === top).map(([k]) => k));
+}
+
+/**
+ * The PC read last as catches for the tracker: the player's own Pokémon in it (a trade received – Wonder Trade, an
+ * in-game trade – has another trainer's ID and is no catch), not the team's (the team's copy counts). null: no PC read.
+ */
+export function pcCatches(state, party) {
+  if (!state?.ctrPc) return null;
+  const owners = ownersOf(party);
+  const inTeam = new Set((party || []).map((m) => m.key));
+  return state.ctrPc.mons.filter((m) => !inTeam.has(m.key) && (!owners.size || owners.has(tidSid(m))));
 }
 
 // ---- battles ------------------------------------------------------------------------------------------------------
