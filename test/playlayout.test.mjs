@@ -252,3 +252,21 @@ test('bottom dock (#99): every section scrolls – nothing in it shrinks to the 
   // the partners' tiles still size to the dock's height (they never scroll)
   assert.match(css, /\.dock\.bottom \.dock-sec\.partners \{ overflow: hidden;/);
 });
+
+test('#99 in the 3.3 play view: the battle helper under the game scrolls – in the band and in the strip of three columns', () => {
+  const css = readFileSync(new URL('../web/playdock.css', import.meta.url), 'utf8');
+  const zones = readFileSync(new URL('../web/views/playzones.mjs', import.meta.url), 'utf8');
+  // a card is a section.zcard with the card's own node in it (the battle helper: section.battle, overflow: hidden)
+  assert.match(zones, /<section class=\$\{`zcard zc-\$\{id\} \$\{c\.render \? 'fills' : ''\}`\}[^>]*>\s*\$\{c\.render \? html`<\$\{Fill\} render=\$\{c\.render\} \/>` : c\.node\}/);
+  assert.match(readFileSync(new URL('../web/session-info.css', import.meta.url), 'utf8'), /\.battle \{[^}]*overflow: hidden/);
+  // every place that scrolls keeps what's in it at its own height – a part that clips its overflow would shrink instead
+  // and cut off what doesn't fit, with nothing to scroll: the columns, the band's cells (DS side by side) …
+  assert.match(css, /\.zone\.cols \{[^}]*overflow-y: auto/);
+  assert.match(css, /\.zone\.cols > \* \{ flex-shrink: 0; \}/);
+  assert.match(css, /\.zcell \{[^}]*height: 100%; overflow-y: auto/);
+  assert.match(css, /\.zcell > \* \{ flex-shrink: 0; \}/);
+  // … and the strip under the game, where each card is as tall as the strip and scrolls itself (the battle helper was
+  // cut off after a few lines there, nothing to scroll) – the partners' tiles still fill theirs
+  assert.match(css, /\.zone\.bottom\.cols > \.zcard, \.zone\.bottom\.cols > \.zscreen \{ height: 100%; overflow-y: auto;/);
+  assert.match(css, /\.zone\.bottom\.cols > \.zcard:not\(\.fills\) > \* \{ flex-shrink: 0; \}/);
+});

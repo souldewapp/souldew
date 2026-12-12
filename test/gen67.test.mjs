@@ -515,6 +515,72 @@ test('who is out (Gen 7, #90): the battle\'s party table, once it is seen to reo
   assert.deepEqual(readGen67Battle(sm, smem([1, 0, 2]), party, s4).active, { index: 1, hp: 30, maxHp: 30 });
 });
 
+// ---- the trainer's Pokémon that is out (Discord report, 3.3.2) -------------------------------------------------------
+// Ultra Moon, Hau after the first trial: Popplio first, then Pikachu – the panel showed Noibat, the first one still
+// standing in his party. The AI picks the next one itself; the reader follows what the battle shows.
+test('the trainer\'s Pokémon out (Gen 7): the lead, after a knockout the one sent in – not the next one in the party', () => {
+  const usum = addresses.games.find((g) => g.id === 'usum');
+  const party = [{ species: 722, level: 12, maxHp: 37 }];
+  // a party order in which the AI's pick isn't the next one: Popplio, Noibat, Pikachu
+  const HAU = [{ species: 728, maxHp: 30, level: 11 }, { species: 714, maxHp: 29, level: 10 }, { species: 25, maxHp: 31, level: 11 }];
+  const mem = ({ hps = [30, 29, 31], sentIn = [], kind = 1 } = {}) => {
+    const b = new Uint8Array(816 * 24);
+    battleBlock(b, 0, { species: 722, maxHp: 37, hp: 37, level: 12, slot: 0 });
+    HAU.forEach((f, i) => {
+      battleBlock(b, (12 + i) * 816, { ...f, hp: hps[i], slot: 12 + i });
+      // sent in: the battle writes the battler's block (its turn sent out – where in Gen 7 isn't known, any byte of it)
+      if (sentIn.includes(i)) w16(b, (12 + i) * 816 + 0x200, 3);
+    });
+    return memory({ 0x30002770: b, 0x33fc1f65: Uint8Array.of(1), 0x33fc1f44: Uint8Array.of(kind) });
+  };
+  const foe = (m, state) => readGen67Battle(usum, m, party, state).enemy;
+  const state = {};
+  assert.equal(foe(mem(), state).species, 728, 'the lead');
+  assert.equal(foe(mem({ hps: [12, 29, 31] }), state).species, 728);
+  // a block of the bench changing while the lead still stands is no switch
+  assert.equal(foe(mem({ hps: [12, 29, 31], sentIn: [1] }), state).species, 728);
+  // Popplio down, the AI hasn't sent the next one yet: Popplio at 0 HP – no guess at the next one
+  assert.deepEqual(foe(mem({ hps: [0, 29, 31], sentIn: [1] }), state), { species: 728, level: 11, hp: 0, maxHp: 30 });
+  // Pikachu sent in (its block written) – not Noibat, the next in the party
+  assert.equal(foe(mem({ hps: [0, 29, 31], sentIn: [1, 2] }), state).species, 25);
+  assert.equal(foe(mem({ hps: [0, 29, 20], sentIn: [1, 2] }), state).species, 25, 'it holds');
+  // Pikachu down: only Noibat is left – that one for sure
+  assert.equal(foe(mem({ hps: [0, 29, 0], sentIn: [1, 2] }), state).species, 714);
+  // nothing in the block changed as it came in: the one that takes the hit is out
+  const s2 = {};
+  foe(mem(), s2);
+  assert.equal(foe(mem({ hps: [0, 29, 31] }), s2).species, 728);
+  assert.equal(foe(mem({ hps: [0, 29, 25] }), s2).species, 25);
+  assert.equal(foe(mem({ hps: [0, 29, 25] }), s2).species, 25);
+  // a wild battle (an SOS call): the first one standing, as before
+  const s3 = {};
+  assert.equal(foe(mem({ kind: 0 }), s3).species, 728);
+  assert.equal(foe(mem({ kind: 0, hps: [0, 29, 25] }), s3).species, 714);
+});
+
+test('the trainer\'s Pokémon out (Gen 6): the one sent out last (+0x152), as for the player\'s side', () => {
+  const oras = addresses.games.find((g) => g.id === 'oras');
+  const team = [{ species: 255, maxHp: 21, level: 9, slot: 0, sent: 0 }];
+  const party = [{ species: 255, level: 9, maxHp: 21 }];
+  const FOES = [{ species: 261, maxHp: 24, level: 9, slot: 12 }, { species: 263, maxHp: 22, level: 8, slot: 13 }, { species: 270, maxHp: 25, level: 9, slot: 14 }];
+  const trainer = (foes, copy = foes) => {
+    const b = new Uint8Array(580 * 24);
+    [...team, ...foes, ...team, ...copy].forEach((m, i) => battler6(b, i * 580, m));
+    return memory({ 0x08205d0c: b });
+  };
+  const foes = at(FOES, { 0: { sent: 0 } });
+  const state = {};
+  const foe = (m) => readGen67Battle(oras, m, party, state).enemy.species;
+  assert.equal(foe(trainer(foes)), 261, 'the lead');
+  const ko = at(foes, { 0: { sent: 0, hp: 0 } });
+  assert.equal(foe(trainer(ko)), 261, 'down, the next one not sent yet: still the lead');
+  // the third one sent on turn 3 – the battle's own copy says it first
+  assert.equal(foe(trainer(ko, at(ko, { 2: { sent: 3 } }))), 270);
+  assert.equal(foe(trainer(at(ko, { 2: { sent: 3 } }))), 270);
+  // down too: only the second is left
+  assert.equal(foe(trainer(at(ko, { 2: { sent: 3, hp: 0 } }))), 263);
+});
+
 test('the place sign (Gen 7): the zone in the player\'s position, both game pairs', () => {
   const usum = addresses.games.find((g) => g.id === 'usum');
   const sm = addresses.games.find((g) => g.id === 'sm');

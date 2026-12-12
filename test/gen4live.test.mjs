@@ -211,6 +211,65 @@ test('Platinum: the trainer\'s Pokémon that is out comes from the battle\'s own
   assert.equal(battlePolls(pt, r, state, 1).enemy.species, 399);
 });
 
+// Discord report (3.3.2): in Platinum the panel still showed another of the trainer's Pokémon than the one out. The
+// BattleMon's place (addresses.json battleActive) is the community's for Platinum, unchecked: where the battle keeps its
+// BattleMons elsewhere, the array is looked for; where none is found, the one taking the hits is out – never the next one
+// in the party.
+test('Platinum: the trainer\'s Pokémon out – the BattleMon array found where the battle keeps it, else who takes the hits', () => {
+  const pt = findEntry(TABLE, { platform: 'nds', code: 'CPUE' });
+  const setup = () => {
+    const r = ram();
+    const base = 0x02270000;
+    r.u32(0x02101d40, base);
+    saveImage(r, pt, base, { mons: [pk4(me)] });
+    r.u16(0x0224a55a, 0x2100);
+    partyAt(r, 0x02302000, [pk4({ ...me, hp: 20 })]);
+    return r;
+  };
+  const me = { pid: 0x0a0a0001, species: 390, level: 14 };
+  const foes = [
+    { pid: 0x7e000001, species: 396, level: 12, tid: 9, sid: 9 },
+    { pid: 0x7e000002, species: 399, level: 12, tid: 9, sid: 9 },
+    { pid: 0x7e000003, species: 403, level: 14, tid: 9, sid: 9 },
+  ];
+  const copy = (r, hps) => partyAt(r, 0x02300000, foes.map((f, i) => pk4({ ...f, hp: hps[i], maxHp: 34 })));
+  const bmon = (r, at, m, hp) => {
+    r.u16(at, m.species);
+    r.m[at + 0x34 - 0x02000000] = m.level;
+    r.u32(at + 0x4c, hp);
+    r.u32(at + 0x50, 34);
+    r.u32(at + 0x68, m.pid);
+  };
+  // the battle's BattleMons away from where addresses.json puts them (another heap layout)
+  let r = setup();
+  const arr = 0x022c4410;
+  bmon(r, arr, me, 20);
+  copy(r, [34, 34, 34]);
+  bmon(r, arr + 0xc0, foes[0], 34);
+  let state = {};
+  assert.equal(battlePolls(pt, r, state).enemy.species, 396, 'the lead');
+  assert.equal(state.dsBmonAt, arr, 'found by the team member in battler 0 and the opponent in battler 1');
+  copy(r, [0, 34, 34]);
+  bmon(r, arr + 0xc0, foes[0], 0);
+  assert.equal(battlePolls(pt, r, state, 1).enemy.species, 396);
+  // the AI sends its third Pokémon – not the second in the party
+  bmon(r, arr + 0xc0, foes[2], 34);
+  assert.equal(battlePolls(pt, r, state, 1).enemy.species, 403);
+  assert.deepEqual(state.dsBmonScan, null);
+  // no BattleMon found at all: the lead, then the one that takes a hit – never the next one in the party
+  r = setup();
+  copy(r, [34, 34, 34]);
+  state = {};
+  assert.equal(battlePolls(pt, r, state).enemy.species, 396, 'the lead');
+  copy(r, [0, 34, 34]);
+  assert.equal(battlePolls(pt, r, state, 1).enemy.species, 396, 'down: it stays until the next one shows');
+  copy(r, [0, 34, 27]);
+  assert.equal(battlePolls(pt, r, state, 1).enemy.species, 403);
+  // only one left standing: that one
+  copy(r, [0, 34, 0]);
+  assert.equal(battlePolls(pt, r, state, 1).enemy.species, 399);
+});
+
 test('#89 German HeartGold: after a trainer battle the beaten trainer\'s party in the heap is never taken for the team', () => {
   const e = findEntry(TABLE, { platform: 'nds', code: 'IPKD' });
   const r = ram();

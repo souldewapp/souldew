@@ -258,6 +258,9 @@ html.platform-win32 .app-native .rail-hint { left: 6px; }
 .zone.cols > * { flex-shrink: 0; }
 .zone.bottom.cols { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 0 2px; }
 .zone.bottom.cols > .zcard, .zone.bottom.cols > .zscreen { height: 100%; overflow-y: auto; min-width: 260px; max-width: 420px; flex: 1 1 0; box-sizing: border-box; }
+/* what's in a card of the strip keeps its own height and the card scrolls (#99): the battle helper clips its overflow, so
+   it would shrink to the strip's height and cut off what doesn't fit, with nothing to scroll (the partners fill theirs) */
+.zone.bottom.cols > .zcard:not(.fills) > * { flex-shrink: 0; }
 .zcard { display: flex; flex-direction: column; gap: 10px; min-width: 0; border-radius: var(--r-l); }
 .zpart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .zscreen { gap: 12px; }
