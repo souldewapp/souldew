@@ -3048,13 +3048,15 @@
      "version": "1.5",
      "addr": "0x08CE1CF8",
      "badges": "0x08C6A6B0",
-     "bag": "0x08C67564"
+     "bag": "0x08C67564",
+     "box": "0x08C861C8"
     },
     {
      "version": "1.0",
      "addr": "0x08CE1CE8",
      "badges": "0x08C6A6A0",
-     "bag": "0x08C67554"
+     "bag": "0x08C67554",
+     "box": "0x08C861B8"
     }
    ],
    "source": "Citra-Tracker v2 (kcblack42) and Pokemon Stream Tool (Readek): party at the 1.0 address, XY 1.5 / ORAS 1.4 (and SM/USUM) also PokeReader (zaksabeast, reader_core/src/gen6|gen7/reader.rs); slots 0x1E4 apart, the PK6/PK7 party stats at +0x158",
@@ -3066,7 +3068,8 @@
    },
    "zoneAddr": "0x081828EC",
    "zoneSource": "PKMN-NTR (fa-dx) BreedingBot6.cs mapidoff; ORAS checked live (Littleroot Town 6, Route 101 23 – the zone table of the ROM agrees)",
-   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Sources/Folders/Trainer.cpp Pouch::Items for X/Y 1.5 (the pockets at +0x640/+0x7C0/+0x968/+0xA68 = PKHeX PlayerBag6XY, money 0x8C6A6AC right before the tracker's badge byte); 1.0 moved by the same 0x10 as the party and the badges – not checked in a game"
+   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Sources/Folders/Trainer.cpp Pouch::Items for X/Y 1.5 (the pockets at +0x640/+0x7C0/+0x968/+0xA68 = PKHeX PlayerBag6XY, money 0x8C6A6AC right before the tracker's badge byte); 1.0 moved by the same 0x10 as the party and the badges – not checked in a game",
+   "boxSource": "PKMN-NTR (fa-dx) boxOff 0x8C861C8 for X/Y 1.5 (its partyOff is the party address above); 1.0 moved by the same 0x10 – checked live in Y 1.0 (US cartridge, a new game): 31 × 30 blank PK6 slots of 232 bytes from 0x08C861B8 (shared/live/gen67.mjs pcFromBytes)"
   },
   {
    "id": "oras",
@@ -3097,14 +3100,16 @@
      "version": "1.4",
      "addr": "0x08CFB26C",
      "badges": "0x08C71DC4",
-     "bag": "0x08C6EC70"
+     "bag": "0x08C6EC70",
+     "box": "0x08C9E134"
     },
     {
      "version": "1.0",
      "addr": "0x08CF727C",
      "badges": "0x08C6DDD4",
      "bag": "0x08C6AC80",
-     "zoneSave": "0x08C6A7B2"
+     "zoneSave": "0x08C6A7B2",
+     "box": "0x08C9A144"
     }
    ],
    "source": "Citra-Tracker v2 (kcblack42) and Pokemon Stream Tool (Readek): party at the 1.0 address, XY 1.5 / ORAS 1.4 (and SM/USUM) also PokeReader (zaksabeast, reader_core/src/gen6|gen7/reader.rs); slots 0x1E4 apart, the PK6/PK7 party stats at +0x158",
@@ -3116,7 +3121,8 @@
    },
    "zoneAddr": "0x08187BD4",
    "zoneSource": "PKMN-NTR (fa-dx) BreedingBot6.cs mapidoff; ORAS checked live (Littleroot Town 6, Route 101 23 – the zone table of the ROM agrees)",
-   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Sources/Folders/Trainer.cpp Pouch::Items for ORAS 1.4 (the pockets at +0x640/+0x7C0/+0x970/+0xA70 = PKHeX PlayerBag6AO, money 0x8C71DC0 right before the tracker's badge byte); 1.0 moved by the same 0x3FF0 as the party and the badges – not checked in a game"
+   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Sources/Folders/Trainer.cpp Pouch::Items for ORAS 1.4 (the pockets at +0x640/+0x7C0/+0x970/+0xA70 = PKHeX PlayerBag6AO, money 0x8C71DC0 right before the tracker's badge byte); 1.0 moved by the same 0x3FF0 as the party and the badges – not checked in a game",
+   "boxSource": "PKMN-NTR (fa-dx) boxOff 0x8C9E134 for ORAS 1.4 (its partyOff is the party address above); 1.0 moved by the same 0x3FF0 – checked live in Omega Ruby 1.0 (US cartridge, a new game): 31 × 30 blank PK6 slots of 232 bytes from 0x08C9A144"
   },
   {
    "id": "sm",
@@ -3144,7 +3150,8 @@
    "partyAddrs": [
     {
      "addr": "0x34195E10",
-     "bag": "0x330D5934"
+     "bag": "0x330D5934",
+     "box": "0x330D9838"
     }
    ],
    "source": "Citra-Tracker v2 (kcblack42) and Pokemon Stream Tool (Readek): party at the 1.0 address, XY 1.5 / ORAS 1.4 (and SM/USUM) also PokeReader (zaksabeast, reader_core/src/gen6|gen7/reader.rs); slots 0x1E4 apart, the PK6/PK7 party stats at +0x158",
@@ -3160,7 +3167,8 @@
    },
    "zoneAddr": "0x34183CC6",
    "zoneSource": "Found by souldew in Sun 1.0 (US cartridge): the player's position { u16 ?, u16 zone, float x, y, z } – the same layout as Ultra Sun's, 0x1214A before the party; the house reads zone 27 (Route 1 in the ROM's zone table)",
-   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Trainer.cpp Pouch::Items (SM 1.2); checked live in Sun 1.0 (US cartridge): the pockets as in PKHeX PlayerBag7SM, the game's own pointers to them right behind the block (0x330D6714), the Sparkling Stone from Hala in Key Items, Rare Candies added and shown in the bag"
+   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Trainer.cpp Pouch::Items (SM 1.2); checked live in Sun 1.0 (US cartridge): the pockets as in PKHeX PlayerBag7SM, the game's own pointers to them right behind the block (0x330D6714), the Sparkling Stone from Hala in Key Items, Rare Candies added and shown in the bag",
+   "boxSource": "PKMN-NTR (fa-dx) boxOff 0x330D9838 (its partyOff is the party address above) – 32 boxes; not checked in a game: taken only where every slot reads as a PC slot"
   },
   {
    "id": "usum",
@@ -3188,7 +3196,8 @@
    "partyAddrs": [
     {
      "addr": "0x33F7FA44",
-     "bag": "0x33011934"
+     "bag": "0x33011934",
+     "box": "0x33015AB0"
     }
    ],
    "source": "Citra-Tracker v2 (kcblack42) and Pokemon Stream Tool (Readek): party at the 1.0 address, XY 1.5 / ORAS 1.4 (and SM/USUM) also PokeReader (zaksabeast, reader_core/src/gen6|gen7/reader.rs); slots 0x1E4 apart, the PK6/PK7 party stats at +0x158",
@@ -3204,7 +3213,8 @@
    },
    "zoneAddr": "0x33F6D74A",
    "zoneSource": "Found by souldew in Ultra Sun 1.0 (US cartridge) with a heap scan across house → outside → house → outside: the player's position { u16 4, u16 zone, float x, y, z }, a copy of the previous one 0x48 after it; the house 36, outside 1 (both Route 1 in the ROM's zone table); the same address after a fresh start",
-   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Trainer.cpp Pouch::Items / Medicines (USUM 1.2: 0x33011934, Medicine 0x330124A8 = +0xB74 as in PKHeX PlayerBag7USUM); PokeReader's USUM shiny-charm bag base 0x33011930 agrees (4 bytes before, as in Sun); checked live in Ultra Moon 1.0 (US cartridge): the same address as 1.2 – empty in a new game, the game's pointers to its pockets right behind the block (0x3301275C, from the intro on), a Poké Ball written to Items slot 0 shown in the bag, Rare Candies and Max Repels added and shown"
+   "bagSource": "Multi-PokemonFramework (semaj14, GPL-3) Trainer.cpp Pouch::Items / Medicines (USUM 1.2: 0x33011934, Medicine 0x330124A8 = +0xB74 as in PKHeX PlayerBag7USUM); PokeReader's USUM shiny-charm bag base 0x33011930 agrees (4 bytes before, as in Sun); checked live in Ultra Moon 1.0 (US cartridge): the same address as 1.2 – empty in a new game, the game's pointers to its pockets right behind the block (0x3301275C, from the intro on), a Poké Ball written to Items slot 0 shown in the bag, Rare Candies and Max Repels added and shown",
+   "boxSource": "PKMN-NTR (fa-dx) boxOff 0x33015AB0 (its partyOff is the party address above) – 32 boxes; not checked in a game: taken only where every slot reads as a PC slot"
   }
  ]
 }
