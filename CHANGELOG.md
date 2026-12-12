@@ -2,6 +2,30 @@
 
 `npm run release` takes the release notes from the section of the version being released.
 
+## 3.3.3
+
+- **3DS: a catch sent to the PC counts** (ticket #89): in X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon and Ultra Sun/Ultra
+  Moon, a Pokémon caught with six in your team goes straight to the PC – and souldew only read your team, so the catch
+  counted only once you took it into your team, and its area stayed open meanwhile (often the later catches of a quick
+  DexNav chain). souldew now reads your PC too and counts the catch under the place you met it. Pokémon you received in
+  a trade don't count as catches.
+- **"Not caught?" with a full team on the 3DS:** a wild battle that ended without a catch while your team was full was
+  never asked about on the 3DS games; now it is, like in the other games.
+- **The battle helper shows the trainer's Pokémon that's really out:** in Omega Ruby/Alpha Sapphire, X/Y, Sun/Moon, Ultra
+  Sun/Ultra Moon and Diamond/Pearl/Platinum, the panel often jumped to another of the trainer's Pokémon after a switch,
+  usually with three or more (Hau after the first trial showed Noibat while Pikachu was out). It now follows the one the
+  trainer actually sends. A knocked-out one stays on the panel until the next one is out.
+- **The battle helper scrolls in the row under the game** (#99): with the three-column layout and the battle card in the
+  row under the game, the panel was cut off after a few lines and couldn't be scrolled.
+- **Fast-forward music in Diamond, Pearl and Platinum** (#116): "Music continues" now plays each place's own song, the
+  day or night version, from the game itself. It no longer switches to the distorted, louder, sped-up sound at every
+  map change.
+- **No more sped-up blips when the music changes in fast-forward** (every DS game): when a new song starts, the music
+  fades cleanly into it.
+- **DS: "Blow into the microphone":** a new key/controller button in Settings › Controls (`B` by default) for the places
+  a game wants you to blow into the microphone, like Platinum's Underground traps. Hold it to blow. Works in the fast
+  player, and in link sessions when everyone is on 3.3.3.
+
 ## 3.3.2
 
 - **Game Boy games in other languages are tracked live again** (ticket #101): German, French, Spanish and Italian Red,
