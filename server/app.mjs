@@ -1292,7 +1292,7 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     if ('pads' in allowed) {
       const p = allowed.pads;
       const ok = p === null || (typeof p === 'object' && !Array.isArray(p) && (!p.preset || ['nintendo', 'xbox'].includes(p.preset))
-        && (!p.map || (typeof p.map === 'object' && Object.entries(p.map).length <= 16 && Object.values(p.map).every((v) => typeof v === 'string' && /^[A-Z_0-9]{1,24}$/.test(v))))
+        && (!p.map || (typeof p.map === 'object' && Object.entries(p.map).length <= PAD_MAP_IDS.size && Object.values(p.map).every((v) => typeof v === 'string' && /^[A-Z_0-9]{1,24}$/.test(v))))
         // device: the controller chosen in Settings (the id the browser reports for it, web/lib/controls.mjs pickPad)
         && (p.device == null || (typeof p.device === 'string' && p.device.length <= 200 && !/[\u0000-\u001f]/.test(p.device))));
       if (!ok) delete allowed.pads;
@@ -2685,7 +2685,7 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
 
 /** What config.pads.map may bind (web/lib/controls.mjs): the game buttons (BUTTONS – not the 3DS Circle Pad keys, keyboard only) and the controller shortcuts
  *  (PAD_HOTKEY_IDS – fast-forward hold/toggle, turbo, pause). test/server-fixes.test.mjs keeps the two lists equal. */
-export const PAD_MAP_IDS = new Set(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'sneak', 'ffHold', 'ffToggle', 'turbo', 'pause']);
+export const PAD_MAP_IDS = new Set(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'sneak', 'mic', 'ffHold', 'ffToggle', 'turbo', 'pause']);
 
 /**
  * The run's doc.json, or null when there is none. A damaged file is kept as doc.json.corrupt-<time> and reads as

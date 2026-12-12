@@ -659,10 +659,14 @@ function ended() {
 // ---- input ------------------------------------------------------------------------------------------------------------
 // libretro joypad bits (the same numbers EmulatorJS uses, lib/controls.mjs BUTTONS.ejs)
 const BIT = { b: 0, y: 1, select: 2, start: 3, up: 4, down: 5, left: 6, right: 7, a: 8, x: 9, l: 10, r: 11 };
-const inp = { keys: 0, pad: 0, test: 0, px: 0, py: 0, touch: false };
+// DS: Settings › Controls "Blow into the microphone" (lib/controls.mjs 'mic') – held, the console's microphone hears
+// someone blowing into it: melonDS DS's microphone button is L3 (server/lib/native.mjs sets its input to 'blow'), the
+// souldew engine takes the same bit (native/link-host LINK_MIC)
+const MIC_BIT = 1 << 14;
+const inp = { keys: 0, pad: 0, test: 0, px: 0, py: 0, touch: false, micKey: false, micPad: false, micTest: false };
 let sentInput = '';
 function sendInput() {
-  const buttons = inp.keys | inp.pad | inp.test;
+  const buttons = inp.keys | inp.pad | inp.test | (SYSTEM === 'nds' && (inp.micKey || inp.micPad || inp.micTest) ? MIC_BIT : 0);
   const sig = [buttons, inp.px, inp.py, inp.touch].join();
   if (sig === sentInput) return;
   sentInput = sig;
@@ -677,6 +681,7 @@ function sendInput() {
 }
 
 let keyMap = {}; // keyCode → button
+let micKey = null; // the microphone's key (DS)
 let hotkeys = controls.resolveHotkeys(null); // the shortcuts' keys (Settings › Controls) – handled by the play view
 function forwardKey(e, down) {
   post({ type: 'emu-key', key: e.key, code: e.code, keyCode: e.keyCode, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, down, repeat: e.repeat, blur: e.blur || undefined });
@@ -686,6 +691,11 @@ addEventListener('keydown', (e) => {
   // a shortcut's exact key: the play view's, never also the game's (Shift+R as reset while R is B) – and Tab
   // fast-forwards here instead of moving the focus
   if (controls.isHotkeyKey(e, hotkeys)) return e.preventDefault();
+  if (micKey && e.keyCode === micKey.keyCode) {
+    e.preventDefault();
+    inp.micKey = true;
+    return sendInput();
+  }
   const b = keyMap[e.keyCode];
   if (b === undefined) return;
   e.preventDefault();
@@ -694,6 +704,10 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   forwardKey(e, false);
+  if (micKey && e.keyCode === micKey.keyCode) {
+    inp.micKey = false;
+    return sendInput();
+  }
   const b = keyMap[e.keyCode];
   if (b === undefined) return;
   inp.keys &= ~(1 << BIT[b]);
@@ -703,6 +717,7 @@ addEventListener('blur', () => {
   forwardKey({ key: 'Tab', code: 'Tab', blur: true }, false); // ends a held fast-forward
   inp.keys = 0;
   inp.pad = 0;
+  inp.micKey = false;
   inp.touch = false;
   sendInput();
 });
@@ -749,6 +764,7 @@ function applyControls(config) {
   if (sig === controlsSig) return; // (the play view hands them over once the game runs – mostly what was read at start)
   controlsSig = sig;
   keyMap = controls.keyButtons(config?.controls);
+  micKey = SYSTEM === 'nds' ? controls.resolve(config?.controls).mic : null;
   hotkeys = controls.resolveHotkeys(config?.controls);
   padCfg = config?.pads || null;
   padButtons = controls.padMap(padCfg);
@@ -757,6 +773,7 @@ function applyControls(config) {
   // what was held under the old buttons is let go (the next poll presses what is still down)
   inp.keys = 0;
   inp.pad = 0;
+  inp.micKey = inp.micPad = false;
   if (st.id) sendInput();
 }
 
@@ -770,8 +787,9 @@ function startPads() {
     const pad = controls.pickPad(navigator.getGamepads?.() || [], padCfg?.device || null);
     padRec.see(pad, padButtons, controls.appHasPad());
     if (!pad) {
-      if (inp.pad) {
+      if (inp.pad || inp.micPad) {
         inp.pad = 0;
+        inp.micPad = false;
         sendInput();
       }
       return;
@@ -787,6 +805,8 @@ function startPads() {
     if (ly < -0.5) bits |= 1 << BIT.up;
     if (ly > 0.5) bits |= 1 << BIT.down;
     inp.pad = controls.appHasPad() ? 0 : bits; // the app's menus have the controller (lib/padnav.mjs)
+    const mic = IDX[padButtons.mic]; // (the microphone on a controller button: Settings › Controller)
+    inp.micPad = SYSTEM === 'nds' && !controls.appHasPad() && mic !== undefined && !!pad.buttons[mic]?.pressed;
     for (const m of controls.padHotkeyPresses(pad, padActions, held, controls.appHasPad())) post(m);
     sendInput();
   }, 16);
@@ -1166,9 +1186,10 @@ window.__emu = {
     layout();
   },
   fullscreen: () => document.documentElement.requestFullscreen?.(),
-  /** Tests / diagnostics: hold buttons by name (["a"], ["up", "b"] …) – what a controller would do. */
+  /** Tests / diagnostics: hold buttons by name (["a"], ["up", "b"] …, "mic": blow into the DS microphone) – what a controller would do. */
   hold(names = []) {
     inp.test = names.reduce((m, n) => (String(n).toLowerCase() in BIT ? m | (1 << BIT[String(n).toLowerCase()]) : m), 0);
+    inp.micTest = names.some((n) => String(n).toLowerCase() === 'mic');
     sendInput();
   },
   /** Tests: the stylus at (x, y) over the whole picture (0…1, the two screens on top of each other). */

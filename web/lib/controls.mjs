@@ -18,12 +18,16 @@ export const BUTTONS = [
   // 3DS only, no joypad button (no ejs): held, the Circle Pad goes only part of the way – a key gives full tilt, and
   // some games walk slowly on a light tilt (Omega Ruby / Alpha Sapphire sneak). shared/ctrinput.mjs CTR_SNEAK_TILT.
   { id: 'sneak', keyCode: 67, key: 'c', systems: ['3ds'] },
+  // DS only (the fast player), no joypad button of its own: held, the DS microphone hears someone blowing into it – for
+  // the places a game wants that (Platinum's Underground traps, a few minigames). melonDS DS: L3 with melonds_mic_input
+  // 'blow' (server/lib/native.mjs), the souldew engine: LINK_MIC (native/link-host). B for "blow".
+  { id: 'mic', keyCode: 66, key: 'b', systems: ['nds'] },
   // 3DS only, no joypad button: the Circle Pad on keys of its own (ticket #69) – no keys by default. Without them the
   // direction keys tilt it too where the game walks with it (Sun / Moon, Ultra Sun / Ultra Moon), not in X / Y and Omega
   // Ruby / Alpha Sapphire, which walk with the D-pad (the Circle Pad runs / skates there). shared/ctrinput.mjs
   ...['up', 'down', 'left', 'right'].map((d) => ({ id: `stick${d[0].toUpperCase()}${d.slice(1)}`, stick: d, systems: ['3ds'] })),
 ];
-/** A button of the console's joypad (EmulatorJS / RetroArch index) – not the 3DS half tilt or Circle Pad keys. */
+/** A button of the console's joypad (EmulatorJS / RetroArch index) – not the 3DS half tilt, Circle Pad keys or DS microphone. */
 export const isJoypad = (b) => Number.isInteger(b?.ejs);
 /** The 3DS Circle Pad's own keys, up / down / left / right (keyboard only – a controller has its stick). */
 export const STICK_BUTTONS = BUTTONS.filter((b) => b.stick);
@@ -44,12 +48,12 @@ export function bindable(keyCode) {
 // (test/controls.test.mjs), so picking one leaves the shortcuts where they are.
 export const PRESETS = [
   // the classic default: D-pad on the arrows (right hand), buttons under the left hand
-  // (the 3DS half tilt on C, next to A and B: held by the left hand while the right one walks)
-  { id: 'arrows', keys: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyZ', b: 'KeyX', x: 'KeyA', y: 'KeyS', l: 'KeyQ', r: 'KeyE', start: 'Enter', select: 'KeyV', sneak: 'KeyC' } },
+  // (the 3DS half tilt on C, next to A and B: held by the left hand while the right one walks; the DS microphone on B)
+  { id: 'arrows', keys: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyZ', b: 'KeyX', x: 'KeyA', y: 'KeyS', l: 'KeyQ', r: 'KeyE', start: 'Enter', select: 'KeyV', sneak: 'KeyC', mic: 'KeyB' } },
   // D-pad under the left hand, face buttons as the console has them (B left of A, Y left of X) under the right;
   // R stays off the R key (reset) – Q/E sit right next to WASD anyway; the 3DS half tilt on L, next to A, for the right
   // hand while the left one walks
-  { id: 'wasd', keys: { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', b: 'KeyJ', a: 'KeyK', y: 'KeyU', x: 'KeyI', l: 'KeyQ', r: 'KeyE', start: 'Enter', select: 'Space', sneak: 'KeyL' } },
+  { id: 'wasd', keys: { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', b: 'KeyJ', a: 'KeyK', y: 'KeyU', x: 'KeyI', l: 'KeyQ', r: 'KeyE', start: 'Enter', select: 'Space', sneak: 'KeyL', mic: 'KeyB' } },
 ];
 
 // What a layout prints on the keys where it differs from QWERTY – the fallback when the browser can't tell (no Keyboard Map API).
@@ -159,9 +163,9 @@ function fallbackPreset(saved, lay) {
 /**
  * Stored mapping → complete, valid mapping (unknown, unbindable or doubled keys fall back to the default; a button the
  * player left without a key – { none: true } – stays null). The game buttons may have any key a shortcut has by
- * default: the shortcut then gives way (resolveHotkeys). The 3DS half tilt (new in 2.8.3) never takes a key the player
- * gave a shortcut by default – it has no key then, instead of quietly taking the player's one (a joypad button's
- * default still does, as it always did).
+ * default: the shortcut then gives way (resolveHotkeys). The 3DS half tilt (new in 2.8.3) and the DS microphone (3.3.3)
+ * never take a key the player gave a shortcut by default – they have no key then, instead of quietly taking the player's
+ * one (a joypad button's default still does, as it always did).
  */
 export function resolve(saved, lay = current) {
   const out = {};
@@ -186,7 +190,7 @@ export function resolve(saved, lay = current) {
 
 /**
  * Stored mapping → { keyCode: button } – how the native players (lib/nativeplayer.mjs, lib/ctrplayer.mjs) read keys: the
- * joypad buttons (the 3DS player reads the half tilt's key itself, resolve().sneak).
+ * joypad buttons (the 3DS player reads the half tilt's key itself, resolve().sneak; the DS player the microphone's, resolve().mic).
  */
 export function keyButtons(saved, lay = current) {
   const m = resolve(saved, lay);
@@ -478,8 +482,9 @@ export function changedBindings(a, b, skip = null, lay = current, mac = isMac())
 // config.pads = { preset: 'nintendo'|'xbox', map?: { [button]: label } } – map holds what the player re-bound.
 export const PAD_LABELS = ['BUTTON_1', 'BUTTON_2', 'BUTTON_3', 'BUTTON_4', 'LEFT_TOP_SHOULDER', 'RIGHT_TOP_SHOULDER',
   'LEFT_BOTTOM_SHOULDER', 'RIGHT_BOTTOM_SHOULDER', 'SELECT', 'START', 'LEFT_STICK', 'RIGHT_STICK', 'DPAD_UP', 'DPAD_DOWN', 'DPAD_LEFT', 'DPAD_RIGHT'];
-// (the 3DS half tilt has no button unless the player picks one: the stick already tilts part of the way)
-const SHARED_PAD = { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', l: 'LEFT_TOP_SHOULDER', r: 'RIGHT_TOP_SHOULDER', start: 'START', select: 'SELECT', sneak: '' };
+// (the 3DS half tilt has no button unless the player picks one: the stick already tilts part of the way; nor has the DS
+// microphone – few games want it)
+const SHARED_PAD = { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', l: 'LEFT_TOP_SHOULDER', r: 'RIGHT_TOP_SHOULDER', start: 'START', select: 'SELECT', sneak: '', mic: '' };
 export const PAD_PRESETS = [
   // where the buttons sit on a Game Boy Advance / DS: A right, B bottom, X top, Y left
   { id: 'nintendo', map: { ...SHARED_PAD, a: 'BUTTON_2', b: 'BUTTON_1', x: 'BUTTON_4', y: 'BUTTON_3' } },

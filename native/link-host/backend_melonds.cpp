@@ -114,6 +114,9 @@ struct Seat {
   std::vector<u8> sram;
   std::vector<u8> stateCache;
   MacAddress firmwareMac{}; // the wireless address in its firmware (what a game reads when it starts)
+  bool mic = false;         // this frame's input blows into the microphone (LINK_MIC)
+  bool micHeard = false;    // … and the game listened while it did (logged once per blow)
+  u32 micNoise = 0x2545F491; // the blowing: white noise from this seat's own generator (the same on every peer)
 };
 
 int nseats;
@@ -254,6 +257,8 @@ void seatMain(Seat *s) {
     if (!s->inputs.empty()) s->inputs.pop_front();
     const link_input in = s->cur;
     s->nds->SetKeyMask(~in & 0xFFF);
+    s->mic = (in & LINK_MIC) != 0;
+    if (!s->mic) s->micHeard = false;
     if (in & LINK_TOUCH) s->nds->TouchScreen((in >> 16) & 0xFF, (in >> 24) & 0xFF);
     else s->nds->ReleaseScreen();
     lk.unlock();
@@ -364,6 +369,8 @@ bool buildSeat(int i, const struct link_seat_config &cfg, bool state, const MacA
   s.index = i;
   s.video.assign(256 * 384, 0);
   s.connected = false;
+  s.mic = s.micHeard = false;
+  s.micNoise = 0x2545F491;
   size_t romLen = 0;
   void *rom = host_read_file(cfg.rom, &romLen);
   if (!rom) { host_log("ds: can't read %s", cfg.rom); return false; }
@@ -950,8 +957,25 @@ void Camera_Stop(int, void *) {}
 void Camera_CaptureFrame(int, u32 *frame, int width, int height, bool, void *) { memset(frame, 0, sizeof(u32) * width * height); }
 void Mic_Start(void *) {}
 void Mic_Stop(void *) {}
-int Mic_ReadInput(s16 *data, int maxlength, void *) {
-  memset(data, 0, sizeof(s16) * maxlength);
+// The microphone (asked only while the game listens to it): silence – or, while the seat's input says so (LINK_MIC, the
+// "blow into the microphone" key), loud white noise, which DS games take for blowing (as melonDS's own noise input).
+// The generator is the seat's and advances only with what the emulated console reads: every peer computes the same.
+int Mic_ReadInput(s16 *data, int maxlength, void *userdata) {
+  Seat &s = seatOf(userdata);
+  if (!s.mic) {
+    memset(data, 0, sizeof(s16) * maxlength);
+    return maxlength;
+  }
+  if (!s.micHeard) { // (diagnostics: the game heard it – a player stuck where a game wants blowing)
+    s.micHeard = true;
+    host_log("ds: seat %d blows into the microphone", s.index);
+  }
+  u32 x = s.micNoise;
+  for (int i = 0; i < maxlength; i++) {
+    x ^= x << 13, x ^= x >> 17, x ^= x << 5; // xorshift32
+    data[i] = static_cast<s16>(static_cast<s32>(x >> 16) - 0x8000);
+  }
+  s.micNoise = x;
   return maxlength;
 }
 AACDecoder *AAC_Init() { return nullptr; }

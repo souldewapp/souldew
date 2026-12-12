@@ -51,6 +51,7 @@ static link_input retro_to_input(uint32_t r) {
                                      LINK_KEY_A, LINK_KEY_X, LINK_KEY_L, LINK_KEY_R};
   link_input k = 0;
   for (int i = 0; i < 12; i++) if (r >> i & 1) k |= map[i];
+  if (r >> 14 & 1) k |= LINK_MIC; // (L3: melonDS DS's microphone button – web/lib/nativeplayer.mjs)
   return k;
 }
 

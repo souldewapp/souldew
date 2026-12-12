@@ -78,7 +78,10 @@ export const NATIVE_CORES = {
       melonds_show_current_layout: 'disabled',
       melonds_show_bios_warnings: 'disabled',
       melonds_network_mode: 'disabled',
-      melonds_mic_input: 'silence',
+      // the microphone hears someone blowing into it while the "blow into the microphone" key is held (melonDS DS's
+      // microphone button is L3 – web/lib/nativeplayer.mjs sends it, web/lib/controls.mjs 'mic'), silence otherwise
+      melonds_mic_input: 'blow',
+      melonds_mic_input_active: 'hold',
       // the console's clock follows the computer's all the time ("Synchronized"), not only at boot: a save state carries
       // the clock, so "where you left off" put it back to when the state was taken – White 2 said 8 PM in the morning,
       // time-based evolutions and events came at the wrong hour. (A link session's consoles get their shared clock from
