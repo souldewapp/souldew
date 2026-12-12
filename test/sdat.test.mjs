@@ -297,7 +297,72 @@ test('turbo mixer: "music" plays the synthesized song in fast-forward, game soun
   m.command({ type: 'song', key: 'm999' }); // no pack for it (yet)
   const other = run(0.4);
   assert.ok(other.subarray(-B).every((x) => Math.abs(x) < 1e-6), 'unknown song, nothing recorded: quiet, not the game’s skipping sound');
+  assert.equal(m.playing().src, 'sdat', '(waiting for its pack: the old song faded out on the synthesizer)');
+  m.command({ type: 'sdat', key: 'm999', pack: null }); // the ROM has no such song
+  run(0.1);
   assert.equal(m.playing().src, 'quiet');
+});
+
+test('turbo mixer (#116): a new song in fast-forward waits for its pack on the synthesizer – never a blip of the game’s sped-up sound; a song the ROM lacks, or a pack that never comes, gives way', () => {
+  const tone = (key) => bytes([0xfe], le16(1), [0xe1], le16(60), [0x81, 0], [key, 127, 0x7f], [0x94, 8, 0, 0]);
+  const sdat = findSdat(romWith(sdatFile([tone(57), tone(64), tone(69)])));
+  const B = 128;
+  const m = new TurboMixer(SR, { seconds: 10 });
+  // the game's sound in fast-forward: sped up (DS fast player, not the skipping sound) – 1760 Hz stands for it
+  let ph = 0;
+  const game = new Float32Array(B);
+  const oL = new Float32Array(B);
+  const oR = new Float32Array(B);
+  const run = (sec) => {
+    const out = [];
+    for (let i = 0; i < Math.round((sec * SR) / B); i++) {
+      for (let j = 0; j < B; j++) game[j] = 0.2 * Math.sin((ph += (2 * Math.PI * 1760) / SR));
+      m.process(game, game, oL, oR, B);
+      out.push(...oL);
+    }
+    return Float32Array.from(out);
+  };
+  const gameIn = (a) => {
+    // how much of the game's sped-up sound is in `a`: its correlation with a 1760 Hz tone
+    let c = 0;
+    let s = 0;
+    for (let i = 0; i < a.length; i++) {
+      c += a[i] * Math.cos((2 * Math.PI * 1760 * i) / SR);
+      s += a[i] * Math.sin((2 * Math.PI * 1760 * i) / SR);
+    }
+    return (2 * Math.hypot(c, s)) / a.length;
+  };
+  m.command({ type: 'sdat-ready' });
+  m.command({ type: 'song', key: 'm0' });
+  m.command({ type: 'sdat', key: 'm0', pack: songPack(sdat, 0) });
+  run(0.3);
+  m.command({ type: 'speed', ratio: 4 });
+  run(0.5);
+  assert.equal(m.playing().src, 'sdat');
+  // the player walks onto the next route: its key comes at once, its pack 0.4 s later
+  m.command({ type: 'song', key: 'm1' });
+  const waiting = run(0.4);
+  assert.ok(gameIn(waiting) < 0.002, `none of the game's sped-up sound while the pack is on its way (${gameIn(waiting).toFixed(4)})`);
+  assert.equal(m.playing().src, 'sdat');
+  m.command({ type: 'sdat', key: 'm1', pack: songPack(sdat, 1) });
+  const next = run(0.6).subarray(Math.round(0.4 * SR));
+  assert.ok(Math.abs(freq(next, 0, next.length) - 329.6) < 8, `then the new song (${freq(next, 0, next.length).toFixed(1)} Hz)`);
+  assert.ok(gameIn(next) < 0.002);
+  // a song the ROM has no music for (the worker answers null): what plays without the synthesizer – nothing recorded,
+  // so the game's own sped-up sound, as before ("Nothing of its own")
+  m.command({ type: 'song', key: 'm7' });
+  m.command({ type: 'sdat', key: 'm7', pack: null });
+  const none = run(0.5).subarray(Math.round(0.3 * SR));
+  assert.ok(gameIn(none) > 0.1, `no such song: the game's sound (${gameIn(none).toFixed(3)})`);
+  // a pack that never comes: the wait ends after synWait (1.5 s)
+  m.command({ type: 'song', key: 'm2' });
+  const early = run(1).subarray(Math.round(0.5 * SR)); // (the game's sound of m7 fades out first)
+  assert.ok(gameIn(early) < 0.002, `still waiting after 1 s (${gameIn(early).toFixed(4)})`);
+  const late = run(1).subarray(Math.round(0.7 * SR));
+  assert.ok(gameIn(late) > 0.1, `no pack after 1.5 s: the game's sound (${gameIn(late).toFixed(3)})`);
+  // a key that isn't a song number (a battle, a map) is never waited for
+  m.command({ type: 'song', key: 'battle' });
+  assert.equal(m.synWait, 0);
 });
 
 test('LevelMatch: the level that makes a source as loud as the game – K-weighted, sound effects and ducking left out', () => {

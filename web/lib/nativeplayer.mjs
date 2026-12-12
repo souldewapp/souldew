@@ -394,7 +394,7 @@ function startSdat() {
       tellAudio({ type: 'sdat-ready' });
       sdatSong(audio.key);
     } else if (m.type === 'none') st.log.push(`sdat: ${m.why}`);
-    else if (m.type === 'pack' && m.pack) tellAudio({ type: 'sdat', key: m.key, pack: m.pack });
+    else if (m.type === 'pack') tellAudio({ type: 'sdat', key: m.key, pack: m.pack || null }); // (null: no such song – the mixer stops waiting for it)
   };
   sdat.worker.postMessage({ type: 'rom', url: new URL(q.get('rom'), location.href).href });
 }

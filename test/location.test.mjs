@@ -190,6 +190,39 @@ test('readMusicInfo (HGSS): song number, map, the map header’s music; a song n
   assert.equal(readMusicInfo(maps, 'heartgold_us', at(60, 7)).expected, 'm1018', 'New Bark Town by its map');
 });
 
+test('readMusicInfo (Diamond/Pearl/Platinum, #116): no song number – the map header’s music is the key, at night the night music', () => {
+  // the ROM's map headers (maps.json gen4Music.pt/dp): Route 201 SEQ_ROAD_A_D 1021 / SEQ_ROAD_A_N 1050, Jubilife City
+  // SEQ_CITY01_D 1010 / SEQ_CITY01_N 1039 – the sound archive's own names
+  const save = 0x0227a000;
+  const pt = (map, ctx) => readMusicInfo(maps, 'platinum_us', bus({ 0x02101d40: le32(save), [save + 0x1294]: le32(map), [save + 0x7c]: trainer4() }), ctx);
+  const dp = (game, map, ctx) => readMusicInfo(maps, game, bus({ 0x02106fc0: le32(save), [save + 0x144c]: le32(map), [save + 0x278]: trainer4() }), ctx);
+  assert.deepEqual(pt(342), { song: null, map: 'p4.342', expected: 'm1021', playing: false, own: false }, 'Route 201');
+  assert.equal(pt(3).expected, 'm1010', 'Jubilife City');
+  assert.equal(pt(3, { hour: 12 }).expected, 'm1010');
+  assert.equal(pt(3, { hour: 19 }).expected, 'm1010', 'evening: still the day music');
+  assert.equal(pt(3, { hour: 20 }).expected, 'm1039', 'night (20:00–3:59)');
+  assert.equal(pt(3, { hour: 3 }).expected, 'm1039');
+  assert.equal(pt(3, { hour: 4 }).expected, 'm1010');
+  assert.equal(pt(6, { hour: 22 }).expected, 'm1086', 'a Pokémon Center at night: SEQ_PC_02');
+  for (const g of ['diamond_us', 'pearl_us']) {
+    assert.equal(dp(g, 342).expected, 'm1021', g);
+    assert.equal(dp(g, 3, { hour: 23 }).expected, 'm1039', g);
+  }
+  // the mixer's key: the map's music – the same key on every map that plays the same song, so a map change keeps the song
+  const songs = new MusicKeyTracker({ settle: 2 });
+  for (let i = 0; i < 4; i++) songs.next(pt(342));
+  assert.equal(songs.next(pt(342)), 'm1021');
+  assert.equal(songs.next(pt(342), true), 'battle');
+  // the tables match the ROM's sound archive: every number is a BGM sequence (SEQ_DUMMY 1000 … 1199)
+  for (const t of ['gen4Music', 'gen4MusicNight']) {
+    for (const id of ['pt', 'dp']) {
+      const tab = maps.tables[t][id];
+      assert.equal(tab.length, id === 'pt' ? 593 : 559, `${t}.${id}: one per map`);
+      assert.ok(tab.every((v) => Number.isInteger(v) && v >= 1000 && v < 1200), `${t}.${id}`);
+    }
+  }
+});
+
 test('readMusicInfo (Black/White, Black 2/White 2): the song number behind the static pointer – battles included', () => {
   // White: [0x02146268] → the sound object, +0x2C → the BGM player, +8 the song – checked live (ROM matrix, 02.12.):
   // Nuvema Town 1018, Juniper's lab 1064, Route 1 1037, the rival battle 1133, a wild battle 1128

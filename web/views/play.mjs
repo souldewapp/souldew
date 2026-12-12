@@ -1171,7 +1171,10 @@ export function GameSession({ session, mode }) {
         const sp = e.speed?.() ?? 1;
         if (sp !== lastSpeed) diag('music', { type: 'speed', ratio: (lastSpeed = sp) });
         if (!e.songKey || e.ramInfo().base < 0) return;
-        const info = musicInfo(entry, e.read, { state }); // (3DS: the zone, once the live reader found the party)
+        // (3DS: the zone, once the live reader found the party; the game clock's hour: Diamond/Pearl/Platinum's night
+        // music – the computer's time plus the game clock setting, not known in a link session: its consoles' own clock)
+        const hour = target.link ? null : new Date(Date.now() + startClock * 60000).getHours();
+        const info = musicInfo(entry, e.read, { state, hour });
         const key = songs.next(info, inBattle);
         if (key !== lastKey) {
           lastKey = key;
