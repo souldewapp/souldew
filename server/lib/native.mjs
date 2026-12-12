@@ -225,7 +225,7 @@ function e2eLink(env = process.env) {
   return { script: env.SLS_LINK_TEST_SCRIPT || null, rtc: Number(env.SLS_LINK_TEST_RTC) || null };
 }
 
-export function linkArgs({ system, roms, saves, local, delay, rtc, state = null, states = [], models = [], patches = [], env = process.env }) {
+export function linkArgs({ system, roms, saves, local, delay, rtc, state = null, states = [], models = [], patches = [], mic = false, env = process.env }) {
   const c = NATIVE_CORES[system];
   if (!c || !LINK_SYSTEMS.includes(system)) throw httpError(400, 'Linking isn’t available for this system yet', 'linkSystem');
   if (!Array.isArray(roms) || roms.length < 2 || roms.length > MAX_LINK_SEATS) throw httpError(400, 'Invalid seats', 'linkSeats');
@@ -243,6 +243,9 @@ export function linkArgs({ system, roms, saves, local, delay, rtc, state = null,
   const e2e = e2eLink(env);
   const clock = e2e.rtc || Math.round(Number(rtc) || Date.now());
   args.push('--local', String(local), '--net', '--delay', String(d), '--rtc', String(clock));
+  // the DS microphone (LINK_MIC) – only when every seat's computer said its engine knows it (web/lib/linksession.mjs
+  // DS_MIC_CAP, the same answer on every peer): without it a blow is dropped, so no console differs between computers
+  if (mic === true && system === 'nds') args.push('--mic');
   for (const [addr, len] of c.ram) args.push('--ram', `0x${addr.toString(16)}:0x${len.toString(16)}`);
   if (state) args.push('--load', state);
   if (e2e.script) args.push('--script', e2e.script);
@@ -576,7 +579,7 @@ export class NativeSessions extends CtrSessions {
    * channel. The local seat's battery save goes where the run keeps it (`saveFile`), as in single play. When the engine
    * plays this player's game right now, the partners join that process (CMD_LINK) – else a link host starts.
    */
-  async startLink({ host, system, seats, local, delay, rtc, key, saveFile = null, state = null }) {
+  async startLink({ host, system, seats, local, delay, rtc, key, saveFile = null, state = null, mic = false }) {
     // seats[i].state: that player's running game (the fast player's save state) – the session starts from it, no restart;
     // seats[i].model: a Game Boy seat's console ('dmg' | 'cgb', gbModel) – every peer gets the same list from the pages
     if (!host) throw httpError(409, 'This version has no link part', 'linkMissing');
@@ -615,7 +618,7 @@ export class NativeSessions extends CtrSessions {
     // seats[i].cap: the hard level cap its player's game held when the session began (null: none) – every peer writes the
     // same bytes into that seat's console, whatever its own rules say (shared/live/hardcap.mjs)
     const patches = system === 'gba' ? seats.map((s) => hardCapSeatPatch(s.rom, s.cap ?? null)) : [];
-    const args = linkArgs({ system, roms: seats.map((s) => s.rom), saves, local, delay, rtc, state: stateFile, states: stateFile ? [] : states, models, patches });
+    const args = linkArgs({ system, roms: seats.map((s) => s.rom), saves, local, delay, rtc, state: stateFile, states: stateFile ? [] : states, models, patches, mic });
     if (inPlace) {
       // the partners join the running game: the engine forms every seat from these files and says so (or refuses: the
       // game then goes on alone as it was)

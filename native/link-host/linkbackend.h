@@ -24,7 +24,8 @@
  *   bits 0–9   A, B, Select, Start, Right, Left, Up, Down, R, L   (the GBA's KEYINPUT order; GB uses bits 0–7)
  *   bits 10–11 X, Y (DS)
  *   bit  12    touch pressed (DS)    bits 16–23 touch x (0–255)    bits 24–31 touch y (0–191)
- *   bit  13    someone blows into the microphone (DS – the fast player's L3, as melonDS DS's microphone button)
+ *   bit  13    someone blows into the microphone (DS – the fast player's L3, as melonDS DS's microphone button); in a
+ *              net session only with --mic, when every peer's engine knows it (session.c mic_ok)
  */
 typedef uint32_t link_input;
 #define LINK_KEY_A (1u << 0)

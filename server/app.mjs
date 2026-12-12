@@ -2214,7 +2214,7 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     }
   });
   route('POST', /^\/api\/link\/start$/, async (req) => {
-    const { runId, local, seats, delay, rtc, state } = await readBody(req);
+    const { runId, local, seats, delay, rtc, state, mic } = await readBody(req);
     const manifest = linkManifest(runId);
     const system = manifest.game?.system;
     if (!LINK_SYSTEMS.includes(system)) throw httpError(400, 'Linking isn’t available for this system yet', 'linkSystem');
@@ -2268,7 +2268,7 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     const earlier = stateBytes && savePath ? [native.current, native.lastLink].find((c) => c?.link && c.preLinkFor && sameFile(c.preLinkFor, savePath)) : null;
     const preLink = stateBytes ? earlier?.preLink || null : savePath && existsSync(savePath) ? readFileSync(savePath) : null;
     const id = await native.startLink({
-      host: linkTool(), system, seats: out, local: localIndex, delay, rtc, key: `${manifest.id}:${local}`, state: stateBytes,
+      host: linkTool(), system, seats: out, local: localIndex, delay, rtc, key: `${manifest.id}:${local}`, state: stateBytes, mic: mic === true,
       saveFile: savePath ? { path: savePath, runId: manifest.id } : null,
     });
     Object.assign(native.current, { preLink, preLinkFor: savePath || null });

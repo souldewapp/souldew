@@ -92,7 +92,7 @@ test.afterEach(() => hosts.splice(0).forEach((p) => p.exitCode === null && p.sig
 function start(exe, args) {
   const p = spawn(exe, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   hosts.push(p);
-  const h = { p, events: [], logs: [], mem: Buffer.alloc(0x400000), waiters: [], exit: new Promise((res) => p.on('close', res)) };
+  const h = { p, events: [], logs: [], linput: [], wire: [], mem: Buffer.alloc(0x400000), waiters: [], exit: new Promise((res) => p.on('close', res)) };
   let buf = Buffer.alloc(0);
   p.stderr.on('data', () => {});
   p.stdout.on('data', (c) => {
@@ -102,6 +102,7 @@ function start(exe, args) {
     for (const m of messages) {
       if (m.type === 7) h.events.push(JSON.parse(m.payload.toString()));
       if (m.type === 6) h.logs.push(m.payload.toString());
+      if (m.type === 12) h.linput.push(Buffer.from(m.payload)); // (LINPUT: this seat's buttons for the peers)
       if (m.type === 8) {
         let o = 4;
         for (let i = 0, n = m.payload.readUInt32LE(0); i < n; i++) {
@@ -180,6 +181,60 @@ test('the souldew engine: the same – white noise while the microphone bit is h
     assert.ok(blowing.size > 100 && Math.min(...blowing) < 0x400 && Math.max(...blowing) > 0xc00, `noise: ${blowing.size} values`);
     assert.deepEqual([...after], [0x800]);
     assert.ok(h.logs.some((l) => /seat 0 blows into the microphone/.test(l)), 'logged once the game heard it');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A link session (the souldew engine as every peer's link host: input-delay lockstep, each computer runs every seat's
+// console, only the buttons travel – LINPUT out, RINPUT in). An engine before 3.3.3 ignores bit 13: a blow it never
+// sees would make the consoles on its computer differ. So in a net session the bit only goes out with --mic (the pages
+// give it only when every seat has DS_MIC_CAP – test/link.test.mjs); without it the blow is dropped before the wire.
+const LINK_MIC = 1 << 13;
+const engineGate = engine && readFileSync(engine).includes('[--mic]');
+test('the souldew engine, linked: without --mic a held microphone key never reaches the wire or any console – the session is the one an engine without the microphone plays; with --mic it goes through, the same on both peers', { skip: !engineGate && 'an engine without the microphone gate (npm run native)' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sls-dsmic-link-'));
+  try {
+    const rom = join(dir, 'micprobe.nds');
+    writeFileSync(rom, micProbeRom());
+    const seats = ['--rom', rom, '--sram', '-', '--state', '-', '--rom', rom, '--sram', '-', '--state', '-'];
+    /** Two peers, seat 0 holding L3 (or nothing) from the start; their hashes at frame 360, seat 0's buttons on the wire. */
+    const session = async ({ mic, blow }) => {
+      const args = (local) => [...seats, '--local', String(local), '--net', '--delay', '4', '--rtc', '1763200000000', '--ram', '0x2000000:0x400000', ...(mic ? ['--mic'] : [])];
+      const A = start(engine, args(0));
+      const B = start(engine, args(1));
+      // the peers relay each other's buttons, as the pages do (LINPUT → RINPUT)
+      const relay = (from, to) => from.p.stdout.on('data', () => {
+        for (const b of from.linput.splice(0)) {
+          from.wire.push(b);
+          to.p.stdin.write(command(21, b));
+        }
+      });
+      relay(A, B), relay(B, A);
+      await A.until(() => A.events.some((e) => e.event === 'loaded'));
+      await B.until(() => B.events.some((e) => e.event === 'loaded'));
+      if (blow) A.input(MIC_BIT);
+      const hashAt = (h, f) => h.events.find((e) => e.event === 'hash' && e.frame === f)?.hash;
+      await A.until(() => hashAt(A, 360) && hashAt(B, 360), 30000);
+      const sent = A.wire.flatMap((b) => Array.from({ length: (b.length - 8) / 4 }, (_, i) => b.readUInt32LE(8 + i * 4)));
+      const heard = A.heard();
+      for (const h of [A, B]) h.p.stdin.write(command(NCMD.QUIT, Buffer.alloc(0)));
+      await Promise.all([A.exit, B.exit]);
+      return { a: hashAt(A, 360), b: hashAt(B, 360), sent, heard };
+    };
+    const quiet = await session({ mic: false, blow: false });
+    const off = await session({ mic: false, blow: true });
+    const on = await session({ mic: true, blow: true });
+    for (const r of [quiet, off, on]) assert.equal(r.a, r.b, 'both peers: the same consoles');
+    // without --mic: not on the wire – the peers get exactly what an engine without the microphone sends – and no
+    // console heard anything: the same session as nobody pressing anything
+    assert.ok(off.sent.length > 300 && off.sent.every((k) => !(k & LINK_MIC)), 'no microphone bit on the wire');
+    assert.equal(off.a, quiet.a, 'the same consoles as without the key');
+    assert.deepEqual([...off.heard], [0x800]);
+    // with --mic: on the wire, seat 0's console hears it on both peers (their hashes above), and the session differs
+    assert.ok(on.sent.some((k) => k & LINK_MIC), 'the microphone bit on the wire');
+    assert.ok(on.heard.size > 100, `seat 0 hears noise (${on.heard.size} values)`);
+    assert.notEqual(on.a, quiet.a);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

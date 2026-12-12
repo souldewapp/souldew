@@ -12,6 +12,11 @@
 #define SESSION_MAGIC 0x5345534cu // 'LSES': the session tail of a whole-session state
 
 static int nseats, local_seat, net_mode, delay_frames = 4;
+// LINK_MIC (the DS microphone, souldew 3.3.3) only where every peer's engine knows it: alone, and in a net session started
+// with --mic – the pages give it only when every seat said so (web/lib/linksession.mjs DS_MIC_CAP). Without it the bit is
+// dropped here, before this seat's buttons go out to the peers: an engine from before 3.3.3 ignores bit 13, so a blow it
+// never sees would give the consoles on its computer other games than everywhere else.
+static bool mic_ok = true;
 static uint32_t frame;
 static double wait_since;
 static struct seat_input {
@@ -31,6 +36,7 @@ static link_input script_input(uint32_t f, int s) { return f < script_frames && 
 
 void session_begin(int n, int local, bool net, int delay) {
   nseats = n, local_seat = local, net_mode = net, delay_frames = delay;
+  mic_ok = !net; // (a net session: only with session_allow_mic – --mic)
   frame = 0;
   wait_since = 0;
   free(script); // (a recording belongs to the session it was given for – never to the game alone afterwards)
@@ -38,6 +44,8 @@ void session_begin(int n, int local, bool net, int delay) {
   memset(seat, 0, sizeof seat);
   for (int s = 0; s < n; s++) seat[s].have = net ? (uint32_t)delay : 0; // the first frames: nothing pressed, known to all
 }
+void session_allow_mic(void) { mic_ok = true; }
+bool session_mic(void) { return mic_ok; }
 int session_local(void) { return local_seat; }
 bool session_net(void) { return net_mode; }
 int session_delay(void) { return delay_frames; }
@@ -80,6 +88,7 @@ void session_take_input(const uint8_t *p, uint32_t len, int screen_h) {
   if (t && !(st->held & LINK_TOUCH)) st->touch_latch = TOUCH_MIN_FRAMES;
   if (t) st->touch_last = t;
   st->held = retro_to_input(bits) | t | (len == 8 ? bits & 0xFFFF1000u : 0); // (tests: link_input touch bits as they are)
+  if (!mic_ok) st->held &= ~LINK_MIC; // (see mic_ok: never into a session where some peer's engine doesn't know it)
 }
 
 /** A seat's buttons for the next frame: a tap shorter than TOUCH_MIN_FRAMES still lasts that long. Once per frame. */
