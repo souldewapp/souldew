@@ -54,6 +54,11 @@
   engine, or it's a version souldew hasn't tested the hard cap on), only that partner saw why. Now the run strip of
   every player says so too, with the partner's name and the reason. On a partner's computer the greyed-out hard cap
   switch now says that only the host can change it – the switches around it say so when you point at them.
+- **A DS game that crashes says so** (ticket #112): when a game crashes inside the emulated DS – it happened in
+  Boundless Black 2 at one wild battle – the picture just stood still while the music went on, and it looked like
+  souldew had frozen. souldew now notices it, tells you what helps (load a save state from before it, or restart the
+  game) and records it in "Save diagnostics". It also no longer saves that frozen moment as "where you left off", so
+  opening the game again doesn't bring you back to the crash.
 
 ## 3.3.2
 

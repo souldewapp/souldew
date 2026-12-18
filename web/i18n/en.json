@@ -4073,6 +4073,8 @@
   "play.mutedShort": "off",
   "play.nativeFellBack": "Running in the browser emulator",
   "play.nativeFellBackText": "The fast player couldn’t start this game, so fast-forward is slower this time. The next start tries the fast player again.",
+  "play.gameCrashedTitle": "The game itself crashed",
+  "play.gameCrashedText": "The game stopped inside the emulated console (its processor hit an error), so the picture stands still and buttons do nothing. Load a save state from before it, or restart the game. souldew won’t pick up from this frozen moment next time. If it happens again at the same spot, please send “Save diagnostics”.",
   "play.noGamesText": "Your library is empty – add a ROM to play it on its own.",
   "play.noRom": "Your game for this run isn’t built yet",
   "play.noRomText": "Open the run to build your game – or to finish joining with the invite.",
