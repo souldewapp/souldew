@@ -12,6 +12,7 @@ import { LINK_CMD, LINK_MSG } from '/shared/link.mjs';
 import { b64 } from '/lib/bytes.mjs';
 import { installWorld } from '/lib/worldoverlay.mjs';
 import { sharpScale, dsTouchAt } from '/lib/pixelscale.mjs';
+import { GameWatch, pictureHash } from '/lib/gamecrash.mjs';
 
 const q = new URLSearchParams(location.search);
 const SYSTEM = q.get('system') || 'nds';
@@ -65,6 +66,13 @@ const st = {
   levelCap: LINK_CAP, levelCapWhy: null, capEpoch: 0, capSettled: -1, // the hard level cap (hardCapStarted)
 };
 const waiters = { state: [], loaded: [], stepped: [], seatState: [], seatSram: [] };
+// a game that crashed inside the emulated console (#112): the core's "prefetch abort" and a picture that stands still
+// while frames run – told to the play view once, in "Save diagnostics", never saved as "where you left off"
+const watch = new GameWatch();
+setInterval(() => {
+  const c = st.ready && !st.ended && !LINK_SESSION ? watch.check({ now: performance.now(), frame: st.hostFrame, paused: st.paused }) : null;
+  if (c) post({ type: 'emu-crashed', ...c, speed: st.speed === Infinity ? 'max' : st.speed });
+}, 1000);
 // a link session's READs (any seat's bytes – the link battle's result, shared/linkbattle.mjs) and FLUSH's every-seat saves
 const memWaiters = []; // { seat, addr, res }
 const seatSaves = { want: 0, got: null, res: null };
@@ -271,6 +279,7 @@ function onVideo(p) {
   }
   if (!pendingFrame) requestAnimationFrame(drawFrame);
   pendingFrame = { w, h, fmt, px, watched: nextWatched, depth: nextDepth };
+  watch.picture(pictureHash(px), st.hostFrame, performance.now());
   nextWatched = null;
   nextDepth = null;
   st.frames++;
@@ -507,6 +516,7 @@ function onEvent(p) {
   if (!['stats', 'stepped', 'written', 'ffrate'].includes(e.event)) dbg('event', JSON.stringify(e).slice(0, 300));
   if (e.event === 'loaded') {
     for (const w of written.splice(0)) w.fn?.(false); // (a new host: the old one's writes get no answer any more)
+    watch.reset();
     st.info = e;
     st.engine = e.engine === true;
     if (Number.isInteger(e.local)) st.localSeat = e.local;
@@ -610,6 +620,7 @@ async function pump() {
       else if (type === MSG.MEM && p.length >= 8) onMem(p);
       else if (type === MSG.LOG) {
         st.log.push(new TextDecoder().decode(p));
+        watch.log(st.log.at(-1), st.hostFrame, performance.now());
         if (st.log.length > 200) st.log.splice(0, st.log.length - 200);
       }
       o += 8 + len;
@@ -670,6 +681,7 @@ function sendInput() {
   const sig = [buttons, inp.px, inp.py, inp.touch].join();
   if (sig === sentInput) return;
   sentInput = sig;
+  watch.input(performance.now());
   window.__world?.input(buttons);
   const b = new Uint8Array(17);
   const v = new DataView(b.buffer);
@@ -931,6 +943,7 @@ window.__emu = {
     tellAudio('clear');
     tellAudio({ type: 'cut' });
     const r = cmd(CMD.RESET);
+    watch.reset();
     if (held) capJump();
     return r;
   },
@@ -1102,6 +1115,7 @@ window.__emu = {
     tellAudio({ type: 'cut' });
     // (the play view's bytes come from its own window: not an instanceof here – a view on them, not a copy)
     const ok = await ask(waiters.loaded, CMD.LOAD, ArrayBuffer.isView(u8) ? new Uint8Array(u8.buffer, u8.byteOffset, u8.byteLength) : new Uint8Array(u8), false);
+    if (ok) watch.reset();
     if (held) capJump();
     return ok;
   },
@@ -1173,7 +1187,9 @@ window.__emu = {
   },
   /** Switches into and out of link sessions: { to: 'link' | 'solo', ms (the picture stood still), at } – the last 20. */
   switches: () => st.switches.slice(),
-  perf: () => ({ fps: st.fps, speed: st.hostSpeed, frames: st.hostFrame, shown: st.frames, audioIn: st.audioIn || 0, audioOn: !!audio.node, core: st.core, info: st.info, error: st.error, log: st.log.slice(-20), pacing: { core: st.core, native: true }, stream: st.streamKind || null }),
+  perf: () => ({ fps: st.fps, speed: st.hostSpeed, frames: st.hostFrame, shown: st.frames, audioIn: st.audioIn || 0, audioOn: !!audio.node, core: st.core, info: st.info, error: st.error, log: st.log.slice(-20), pacing: { core: st.core, native: true }, stream: st.streamKind || null, game: watch.info(performance.now(), st.hostFrame) }),
+  /** The game crashed inside the emulated console and its picture stands still (#112) – not "where you left off". */
+  crashed: () => watch.crashed(),
   setOption(k, v) {
     if (/screens?_layout$/.test(k)) {
       st.lr = /left/i.test(v);

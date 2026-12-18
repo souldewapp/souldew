@@ -898,6 +898,16 @@ export function GameSession({ session, mode }) {
         diag('perf', { type: 'ctrNoPicture', kind: e.data.kind ? String(e.data.kind) : null, opens: Number(e.data.opens) || 0 });
         toast({ kind: 'warn', ttl: 30000, title: t('ctr.noPictureTitle', 'No picture from the 3DS game'), text: String(e.data.message || '') });
       }
+      // the game crashed inside the emulated console (the fast player: the core's "prefetch abort" and a picture that
+      // stands still while frames run – lib/gamecrash.mjs, ticket #112): say what happened and what helps, once
+      if (e.data?.type === 'emu-crashed') {
+        const d = e.data;
+        diag('perf', { type: 'gameCrashed', cpu: String(d.cpu || ''), kind: String(d.kind || ''), addr: d.addr ? String(d.addr).slice(0, 8) : null,
+          frame: Number(d.frame) || 0, n: Number(d.n) || 0, stillMs: Number(d.stillMs) || 0, stillFrames: Number(d.stillFrames) || 0, speed: d.speed === 'max' ? 'max' : Number(d.speed) || 1 });
+        toast({ kind: 'warn', ttl: 30000, title: t('play.gameCrashedTitle', 'The game itself crashed'),
+          text: t('play.gameCrashedText', 'The game stopped inside the emulated console (its processor hit an error), so the picture stands still and buttons do nothing. Load a save state from before it, or restart the game. souldew won’t pick up from this frozen moment next time. If it happens again at the same spot, please send “Save diagnostics”.'),
+          action: { label: t('play.diag', 'Save diagnostics'), run: () => saveDiagnostics({ perf: emu()?.perf?.() ?? null }) } });
+      }
       if (e.data?.type === 'emu-key') onKey(e.data, true);
       if (e.data?.type === 'emu-pad') {
         // controller hotkeys (lib/controls.mjs padActions): ffHold comes pressed and released
@@ -994,6 +1004,9 @@ export function GameSession({ session, mode }) {
     const autoKey = `sl-auto-${target.stateId}`;
     const saveAuto = (st) => {
       if (!st) return;
+      // (a game that crashed inside the console – lib/gamecrash.mjs: resuming it would come back frozen; the last
+      // "where you left off" from before the crash stays)
+      if (emu()?.crashed?.()) return diag('perf', { type: 'autoSkipped', why: 'crashed' });
       chain = chain.then(async () => {
         if (!loadedOk) return;
         try {

@@ -25,6 +25,11 @@
 - **DS: "Blow into the microphone":** a new key/controller button in Settings › Controls (`B` by default) for the places
   a game wants you to blow into the microphone, like Platinum's Underground traps. Hold it to blow. Works in the fast
   player, and in link sessions when everyone is on 3.3.3.
+- **A DS game that crashes says so** (ticket #112): when a game crashes inside the emulated DS – it happened in
+  Boundless Black 2 at one wild battle – the picture just stood still while the music went on, and it looked like
+  souldew had frozen. souldew now notices it, tells you what helps (load a save state from before it, or restart the
+  game) and records it in "Save diagnostics". It also no longer saves that frozen moment as "where you left off", so
+  opening the game again doesn't bring you back to the crash.
 
 ## 3.3.2
 

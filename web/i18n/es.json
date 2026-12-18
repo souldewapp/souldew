@@ -4785,6 +4785,8 @@
   "new.unreadableSolo": "El randomizer no puede leer esta copia del juego: una versión o un idioma que no conoce, o un archivo modificado o dañado. Aun así puedes jugar el Nuzlocke sin randomizer.",
   "play.nativeFellBack": "Funcionando en el emulador del navegador",
   "play.nativeFellBackText": "El reproductor rápido no pudo iniciar este juego, así que esta vez el avance rápido es más lento. La próxima vez que lo inicies, souldew lo intentará de nuevo con el reproductor rápido.",
+  "play.gameCrashedTitle": "El propio juego se ha colgado",
+  "play.gameCrashedText": "El juego se ha detenido dentro de la consola emulada (su procesador encontró un error), así que la imagen está congelada y ningún botón responde. Carga un estado guardado de antes o reinicia el juego. La próxima vez souldew no seguirá desde este momento congelado. Si vuelve a pasar en el mismo sitio, envía «Guardar diagnóstico».",
   "restart.offerSlow": "souldew no respondió a tiempo. Inténtalo de nuevo: tu partida anterior sigue igual.",
   "ctr.failedSoftwareHint": "Vulkan no funciona con esta tarjeta gráfica o su controlador, y sin la tarjeta gráfica el juego se detuvo. Azahar, la app gratuita de emulación de 3DS, ejecuta los mismos juegos – con seguimiento en directo – y puede usar la tarjeta gráfica con OpenGL (en sus ajustes de gráficos). Puedes volver cuando quieras en Ajustes › Juegos.",
   "ctr.rendererSoftwareAzahar": "Vulkan no funciona con esta tarjeta gráfica o su controlador, así que el juego funciona ahora sin la tarjeta gráfica – muy lento en la mayoría de ordenadores, y puede detenerse. Para jugar bien, usa la app de Azahar para los juegos de 3DS (Ajustes › Juegos): ejecuta los mismos juegos con seguimiento en directo y puede usar la tarjeta gráfica con OpenGL.",
