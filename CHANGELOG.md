@@ -25,6 +25,11 @@
 - **DS: "Blow into the microphone":** a new key/controller button in Settings › Controls (`B` by default) for the places
   a game wants you to blow into the microphone, like Platinum's Underground traps. Hold it to blow. Works in the fast
   player, and in link sessions when everyone is on 3.3.3.
+- **FireRed/LeafGreen: Rare Candies and the other cheats with a big stack in your bag** (ticket #113): FireRed and
+  LeafGreen let you carry up to 999 of an item, but souldew only accepted a bag with at most 99 of each. With 100 or
+  more Poké Balls (or Potions), the cheats answered "Your bag wasn't found", the Poké Ball count stayed empty and gifts
+  between partners couldn't reach your bag. Stacks up to 999 now work there, and cheats fill a stack up to 999 like the
+  game itself.
 
 ## 3.3.2
 

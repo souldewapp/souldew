@@ -349,7 +349,10 @@ test('Gen 3: balls into the Poké Ball pocket, healing items into Items – encr
     assert.deepEqual([u16(m, sb1 + L.balls), u16(m, sb1 + L.balls + 2) ^ k], [1, 10]);
     assert.deepEqual(applyCheat('maxRevive', e, m, {}, { amount: 99 }), { ok: true, before: 0, after: 99, added: 99 });
     assert.deepEqual([u16(m, sb1 + L.items + 4), u16(m, sb1 + L.items + 6) ^ k], [25, 99]);
-    assert.deepEqual(applyCheat('maxRevive', e, m, {}, { amount: 1 }), { error: 'max', before: 99 });
+    // a full stack: 99 in Emerald, 999 in FireRed/LeafGreen (#113)
+    const full = e === FR ? 999 : 99;
+    if (e === FR) assert.deepEqual(applyCheat('maxRevive', e, m, {}, { amount: 999 }), { ok: true, before: 99, after: 999, added: 900 });
+    assert.deepEqual(applyCheat('maxRevive', e, m, {}, { amount: 1 }), { error: 'max', before: full });
   }
   // Ruby/Sapphire: plain quantities
   const sb1 = 0x02025734;

@@ -99,11 +99,13 @@ const GB = {
 // Gen 3: SaveBlock1 holds the pockets as { u16 id, u16 quantity } (include/global.h). Ruby/Sapphire keep it at a fixed
 // address and the quantities plain; Emerald and FireRed/LeafGreen move the save blocks around (pointers in IWRAM) and
 // XOR every bag quantity with the low half of SaveBlock2's encryptionKey (src/item.c GetBagItemQuantity), money with
-// all of it.
+// all of it. `stack`: how many of an item one slot of the Items and Poké Balls pockets holds – 99 in Ruby/Sapphire and
+// Emerald (MAX_BAG_ITEM_CAPACITY), 999 in FireRed/LeafGreen (pokefirered src/item.c CheckBagHasSpace; PKHeX's FRLG
+// pouches: 999) – #113: a FireRed bag with more than 99 Poké Balls was taken for something else.
 const GBA = {
-  ruby: { sb1: 0x02025734, items: [0x560, 20], balls: [0x600, 16], money: 0x490, maxId: 348 }, // pokeruby(_de).sym gSaveBlock1
-  emerald: { sb1Ptr: 0x03005d8c, sb2Ptr: 0x03005d90, keyOff: 0xac, items: [0x560, 30], balls: [0x650, 16], money: 0x490, maxId: 376 },
-  firered: { sb1Ptr: 0x03005008, sb2Ptr: 0x0300500c, keyOff: 0xf20, items: [0x310, 42], balls: [0x430, 13], money: 0x290, maxId: 374 },
+  ruby: { sb1: 0x02025734, items: [0x560, 20], balls: [0x600, 16], money: 0x490, maxId: 348, stack: 99 }, // pokeruby(_de).sym gSaveBlock1
+  emerald: { sb1Ptr: 0x03005d8c, sb2Ptr: 0x03005d90, keyOff: 0xac, items: [0x560, 30], balls: [0x650, 16], money: 0x490, maxId: 376, stack: 99 },
+  firered: { sb1Ptr: 0x03005008, sb2Ptr: 0x0300500c, keyOff: 0xf20, items: [0x310, 42], balls: [0x430, 13], money: 0x290, maxId: 374, stack: 999 },
 };
 
 // Gen 4/5: the bag is part of the save data the game keeps in RAM, pockets of { u16 id, u16 quantity }, 999 per slot.
@@ -482,7 +484,7 @@ function gbaBag(L, read, pocketName = 'items', diag = null) {
     if (!b) return null;
     for (let i = 0; i < n; i++) {
       const id = u16le(b, i * 4);
-      if (id && (!ok(id) || q(u16le(b, i * 4 + 2)) < 1 || q(u16le(b, i * 4 + 2)) > 99)) return null;
+      if (id && (!ok(id) || q(u16le(b, i * 4 + 2)) < 1 || q(u16le(b, i * 4 + 2)) > L.stack)) return null;
     }
     return b;
   };
@@ -976,7 +978,7 @@ function commitPieces(mem, addr, old, val, before, after) {
 
 /**
  * Put `count` Rare Candies into the player's bag (onto the stack they have, else into a free slot; capped at the
- * game's stack size: 99, Gen 4–7 999).
+ * game's stack size: 99, FireRed/LeafGreen and Gen 4–7 999).
  * @param {object} entry   addresses.json entry (findEntry)
  * @param {{read:(addr:number,len:number)=>Uint8Array|null, write:(addr:number,bytes:Uint8Array)=>boolean|Promise<boolean|{ok:false,why:string}>, watch?:(regions:object[])=>Promise<boolean>, fresh?:()=>Promise<boolean>}} mem
  *                         `watch` (the 3DS player): more memory to read – a 3DS bag not at a known address is then
@@ -1259,7 +1261,7 @@ export function addItem(entry, mem, state, item, count = 1, { pocket = null, all
   if (L.kind === 'gba') {
     const f = gbaFind(G, mem.read, state, pocket === 'balls' ? 'balls' : 'items');
     if (!f.bag) return { error: 'notFound', ...(f.why ? { why: f.why } : {}) };
-    return slotAdd(f.bag, mem, item, count, 99, (v) => (v ^ f.bag.q(0)) & 0xffff); // q(0) = the key's low half (0 in Ruby/Sapphire)
+    return slotAdd(f.bag, mem, item, count, L.stack, (v) => (v ^ f.bag.q(0)) & 0xffff); // q(0) = the key's low half (0 in Ruby/Sapphire)
   }
   const bag = dsBag(L, entry, mem.read, state, pocket || 'medicine', allowEmpty && emptyBagOk(L, entry, state, mem.read));
   // (a DS bag that would read as an empty one, but whose place nothing else confirms: say so – pick up an item first)
@@ -1402,6 +1404,14 @@ export function removeItem(entry, mem, state, item, count = 1, { pocket = null }
   return then(commit(mem, [[bag.addr + i * 4, [...rest, 0, 0, ...encQ(0)]]], before, after));
 }
 
+/** How many of an item one slot of this bag layout holds: Gen 1/2 99, Gen 3 its own (GBA `stack`), Gen 4–7 999. */
+const stackOf = (L) => (L.kind === 'ds' || L.kind === 'ctr' ? 999 : L.kind === 'gba' ? L.stack : 99);
+/** The stack size of this game's bag (stackOf) – null: no known bag. (The ROM test matrix's expected cap.) */
+export function bagStackCap(entry) {
+  const L = layoutOf(entry);
+  return L ? stackOf(L) : null;
+}
+
 /**
  * Is there room for `count` of `item` in `pocket` – all of it (on its stack within the game's stack size, else in a
  * free slot)? A gift is never added in part. null: the bag isn't readable right now.
@@ -1411,7 +1421,7 @@ export function bagRoom(entry, read, state, item, count = 1, { pocket = null } =
   if (!L || !giftPocketsOf(L, entry).includes(pocket)) return null;
   const p = giftPocket(L, entry, read, state, pocket);
   if (!p) return null;
-  const cap = L.kind === 'ds' || L.kind === 'ctr' ? 999 : 99;
+  const cap = stackOf(L);
   // (a 3DS slot that kept the item's id with count 0 takes it back – addItem puts it there)
   const s = p.slots.find((x) => x.item === item && x.count > 0) || (p.kind === 'ctr' ? p.slots.find((x) => x.item === item) : null);
   if (s) return s.count + count <= cap;

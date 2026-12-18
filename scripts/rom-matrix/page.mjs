@@ -516,7 +516,7 @@ function helper() {
               const n0 = count(b0, item);
               const n1 = count(b1, item);
               const pockets = [...new Set((b1 || []).filter((x) => x.item === item).map((x) => x.pocket))];
-              const cap = gen <= 3 ? 99 : 999;
+              const cap = C.bagStackCap(ent) ?? (gen <= 3 ? 99 : 999);
               // (a DS bag with nothing in it yet doesn't read as a bag here – bagItems is the gifts' reader –: an empty one before)
               const ok = (!!b0 || r.before === 0) && !!b1 && rest(b0 || [], item) === rest(b1, item) && (r.ok
                 ? n1 - n0 === r.added && r.after === n1 && n1 === Math.min(cap, n0 + Math.min(999, amount)) && pockets.length === 1 && pockets[0] === want(c)

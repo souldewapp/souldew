@@ -205,10 +205,19 @@ test('Gen 3 Emerald / FireRed: through the save block pointers, quantities XOR t
   for (const [code, L] of Object.entries(layouts)) {
     const e = entry({ platform: 'gba', code });
     const { m, sb1, k } = gen3Encrypted(L);
-    // Rare Candy ×10 in slot 1: topped up to 99 (the bag's stack size), stored encrypted
-    assert.deepEqual(addRareCandies(e, m, {}), { ok: true, before: 10, after: 99, added: 89 }, code);
-    assert.equal(u16(m, sb1 + L.items + 6), 99 ^ k);
-    assert.deepEqual(addRareCandies(e, m, {}), { error: 'max', before: 99 });
+    if (code === 'BPEE') {
+      // Rare Candy ×10 in slot 1: topped up to 99 (Emerald's stack size), stored encrypted
+      assert.deepEqual(addRareCandies(e, m, {}), { ok: true, before: 10, after: 99, added: 89 }, code);
+      assert.equal(u16(m, sb1 + L.items + 6), 99 ^ k);
+      assert.deepEqual(addRareCandies(e, m, {}), { error: 'max', before: 99 });
+    } else {
+      // FireRed/LeafGreen stack up to 999 (#113): 99 more onto the 10, stored encrypted – up to 999, then no more
+      assert.deepEqual(addRareCandies(e, m, {}), { ok: true, before: 10, after: 109, added: 99 }, code);
+      assert.equal(u16(m, sb1 + L.items + 6), 109 ^ k);
+      m.poke(sb1 + L.items + 6, le16(950 ^ k));
+      assert.deepEqual(addRareCandies(e, m, {}), { ok: true, before: 950, after: 999, added: 49 }, code);
+      assert.deepEqual(addRareCandies(e, m, {}), { error: 'max', before: 999 });
+    }
     // a wrong key (money decodes to nonsense) or a pointer outside EWRAM: no write
     const wrong = gen3Encrypted(L);
     wrong.m.poke(0x02024a00 + L.keyOff, le32(0x0badf00d));
@@ -223,6 +232,50 @@ test('Gen 3 Emerald / FireRed: through the save block pointers, quantities XOR t
   m.poke(sb1 + L.items + 4, slot(0, k)); // slot 1 cleared
   assert.deepEqual(addRareCandies(entry({ platform: 'gba', code: 'BPEE' }), m, {}), { ok: true, before: 0, after: 99, added: 99 });
   assert.deepEqual([u16(m, sb1 + L.items + 4), u16(m, sb1 + L.items + 6)], [68, 99 ^ k]);
+});
+
+// #113: FireRed/LeafGreen hold up to 999 of an item in a slot of the bag (Emerald and Ruby/Sapphire 99) – a FireRed bag
+// with 100+ Poké Balls failed the bag check ("notFound · balls"), so no cheat, no ball count, no gift found it
+test('Gen 3 (#113): a FireRed/LeafGreen bag with stacks above 99 is the bag; past 999, or above 99 in Emerald/Ruby, it is not', () => {
+  const FR = { sb1Ptr: 0x03005008, sb2Ptr: 0x0300500c, keyOff: 0xf20, money: 0x290, items: 0x310, balls: 0x430 };
+  const EM = { sb1Ptr: 0x03005d8c, sb2Ptr: 0x03005d90, keyOff: 0xac, money: 0x490, items: 0x560, balls: 0x650 };
+  for (const code of ['BPRE', 'BPGE', 'BPRD']) {
+    const L = code === 'BPRD' ? { ...FR, sb1Ptr: 0x03004f58, sb2Ptr: 0x03004f5c } : FR;
+    const e = entry({ platform: 'gba', code });
+    const { m, sb1, k } = gen3Encrypted(L);
+    // the ticket's bag: 150 Poké Balls, 120 Great Balls, the Items pocket with 250 Potions, the empty slots key-only
+    m.poke(sb1 + L.balls, [...slot(4, 150 ^ k), ...slot(3, 120 ^ k), ...slot(0, k)]);
+    m.poke(sb1 + L.items, [...slot(13, 250 ^ k), ...slot(68, 10 ^ k), ...slot(0, k)]);
+    assert.deepEqual(addRareCandies(e, m, {}), { ok: true, before: 10, after: 109, added: 99 }, code);
+    assert.equal(readBalls(e, m.read, {}), 270, `${code}: the ball count`);
+    assert.deepEqual(addItem(e, m, {}, POKE_BALL[3], 10, { pocket: 'balls' }), { ok: true, before: 150, after: 160, added: 10 }, code);
+    assert.deepEqual([u16(m, sb1 + L.balls), u16(m, sb1 + L.balls + 2)], [4, 160 ^ k]);
+    // a full stack of 999 is still the bag
+    m.poke(sb1 + L.balls + 2, le16(999 ^ k));
+    assert.deepEqual(addItem(e, m, {}, POKE_BALL[3], 10, { pocket: 'balls' }), { error: 'max', before: 999 });
+    // garbage is still refused: a "quantity" past 999, an id past the Premier Ball, 0 of an item – nothing written
+    for (const [what, bytes] of [['1000', slot(4, 1000 ^ k)], ['id', slot(13, 5 ^ k)], ['zero', slot(4, 0 ^ k)]]) {
+      const g = gen3Encrypted(L);
+      g.m.poke(g.sb1 + L.balls, bytes);
+      assert.deepEqual(addRareCandies(e, g.m, {}), { error: 'notFound', why: 'balls' }, `${code} ${what}`);
+      assert.equal(g.m.writes, 0);
+    }
+    const big = gen3Encrypted(L);
+    big.m.poke(big.sb1 + L.items, slot(13, 1000 ^ big.k));
+    assert.deepEqual(addRareCandies(e, big.m, {}), { error: 'notFound', why: 'items' }, `${code} items past 999`);
+  }
+  // Emerald (and Ruby/Sapphire) hold 99 a slot: more than that is not their bag
+  const e = entry({ platform: 'gba', code: 'BPEE' });
+  const { m, sb1, k } = gen3Encrypted(EM);
+  m.poke(sb1 + EM.balls, slot(4, 99 ^ k));
+  assert.equal(addRareCandies(e, m, {}).ok, true, 'Emerald: 99 Poké Balls');
+  m.poke(sb1 + EM.balls, slot(4, 100 ^ k));
+  assert.deepEqual(addRareCandies(e, m, {}), { error: 'notFound', why: 'balls' });
+  const r = memory();
+  r.poke(0x02025734 + 0x490, le32(3000));
+  r.poke(0x02025734 + 0x560, slot(13, 5));
+  r.poke(0x02025734 + 0x600, slot(4, 100));
+  assert.deepEqual(addRareCandies(entry({ platform: 'gba', code: 'AXVE' }), r, {}), { error: 'notFound', why: 'balls' });
 });
 
 // #94: a build that keeps its save block pointers somewhere else in IWRAM (another revision or language) – found when
@@ -780,8 +833,9 @@ test('Max Repels, Gen 3: Ruby/Sapphire plain, Emerald/FireRed encrypted – the 
     assert.deepEqual(addMaxRepels(e, m, {}), { ok: true, before: 0, after: 10, added: 10 }, code);
     assert.deepEqual([u16(m, sb1 + L.items + 8), u16(m, sb1 + L.items + 10)], [84, 10 ^ k], `${code}: into the free slot, encrypted`);
     assert.equal(u16(m, sb1 + L.items + 6), 10 ^ k, 'the Rare Candies untouched');
-    m.poke(sb1 + L.items + 10, le16(95 ^ k));
-    assert.deepEqual(addMaxRepels(e, m, {}), { ok: true, before: 95, after: 99, added: 4 });
+    const stack = code === 'BPEE' ? 99 : 999; // (FireRed/LeafGreen: 999 a stack, #113)
+    m.poke(sb1 + L.items + 10, le16((stack - 4) ^ k));
+    assert.deepEqual(addMaxRepels(e, m, {}), { ok: true, before: stack - 4, after: stack, added: 4 });
     const wrong = gen3Encrypted(L);
     wrong.m.poke(0x02024a00 + L.keyOff, le32(0x0badf00d));
     assert.deepEqual(addMaxRepels(e, wrong.m, {}), { error: 'notFound', why: 'money' }, `${code} key`);
