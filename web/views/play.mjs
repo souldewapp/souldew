@@ -1002,11 +1002,16 @@ export function GameSession({ session, mode }) {
     // "Where you left off": a state next to the battery save. It is only resumed while the save on disk
     // is still the one it was taken with – after an in-game save elsewhere the save wins.
     const autoKey = `sl-auto-${target.stateId}`;
+    let autoSkipped = false; // (the diagnostics say once that a crashed game wasn't saved as "where you left off")
     const saveAuto = (st) => {
       if (!st) return;
       // (a game that crashed inside the console – lib/gamecrash.mjs: resuming it would come back frozen; the last
       // "where you left off" from before the crash stays)
-      if (emu()?.crashed?.()) return diag('perf', { type: 'autoSkipped', why: 'crashed' });
+      if (emu()?.crashed?.()) {
+        if (!autoSkipped) diag('perf', { type: 'autoSkipped', why: 'crashed' });
+        autoSkipped = true;
+        return;
+      }
       chain = chain.then(async () => {
         if (!loadedOk) return;
         try {

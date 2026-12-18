@@ -156,3 +156,19 @@ test('fast player: a game that crashed in the console – told once, in the diag
   assert.equal(emu.crashed(), false);
   assert.equal(emu.perf().game.fault, null);
 });
+
+test('the play view: a crashed game is never saved as "where you left off", and the crash is said and kept', () => {
+  const play = readFileSync(new URL('../web/views/play.mjs', import.meta.url), 'utf8');
+  const save = play.slice(play.indexOf('const saveAuto = (st) => {'), play.indexOf('const autoWhenQuiet'));
+  // checked before the state is queued for upload – every way it is saved (the timer, a new save, closing) goes through here
+  const check = save.indexOf('if (emu()?.crashed?.()) {');
+  assert.ok(check > 0 && check < save.indexOf('chain = chain.then'), 'checked before anything is queued');
+  assert.match(save.slice(check, save.indexOf('chain = chain.then')), /return;/);
+  const on = play.slice(play.indexOf("if (e.data?.type === 'emu-crashed')"));
+  assert.match(on.slice(0, 1500), /diag\('perf', \{ type: 'gameCrashed'/);
+  assert.match(on.slice(0, 1500), /toast\(\{ kind: 'warn'.*play\.gameCrashedTitle/s);
+  for (const lang of ['en', 'de', 'fr', 'es', 'it']) {
+    const s = JSON.parse(readFileSync(new URL(`../web/i18n/${lang}.json`, import.meta.url), 'utf8'));
+    assert.ok(s['play.gameCrashedTitle'] && s['play.gameCrashedText'], lang);
+  }
+});
