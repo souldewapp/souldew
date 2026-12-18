@@ -25,7 +25,7 @@ import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { dirname, join, resolve, isAbsolute, parse, sep } from 'node:path';
-import { samePath, isInside, safeJoin, realPathOf, renameRetry } from './fsutil.mjs';
+import { samePath, isInside, safeJoin, realPathOf, renameRetry, tmpPathFor } from './fsutil.mjs';
 
 /** The pointer, next to the default data folder. */
 export const POINTER_FILE = 'souldew-data-folder.json';
@@ -81,7 +81,7 @@ function syncDir(dir) {
  * and the folder flushed too – a crash leaves the old version or the new one, never a short or empty file.
  */
 export function writeFileDurable(path, data) {
-  const tmp = `${path}.${process.pid}.tmp`;
+  const tmp = tmpPathFor(path);
   try {
     const fd = openSync(tmp, 'w');
     try {

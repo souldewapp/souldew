@@ -84,6 +84,7 @@ import { raidFor } from '../lib/raid.mjs';
 import { RaidDock, useRaidShown } from './raid.mjs';
 import { useTogether, makeBag, gameWhy, giftsAllowed } from '../lib/together.mjs';
 import { GiftDialog, WatchModal, BattleStrip, PingButton, giftWhyText } from './together.mjs';
+import { startFailText, suggestFastPlayer } from '../lib/startfail.mjs';
 /**
  * What each shortcut of Settings › Controls does (lib/controls.mjs HOTKEYS – one entry each, test/controls.test.mjs
  * checks that none is missing and that the play view acts on no key of its own): `a` = the session's actions.
@@ -240,6 +241,27 @@ function CtrFailed({ fail, target, onClose }) {
   </div>`;
 }
 
+/**
+ * The browser player couldn't start the game (EmulatorJS' "Network Error" and the like – ticket #110): what happened in
+ * plain words, and – when it is there but turned off – the fast player, which opens the game from the file itself.
+ */
+function StartFailed({ fail, target, onClose }) {
+  const { status, navigate } = useApp();
+  const fast = suggestFastPlayer(status, target.system);
+  return html`<div class="screen-confirm start-failed" role="alertdialog" aria-live="assertive">
+    <div class="grow stack-s">
+      <b>${t('play.failTitle', 'The game couldn’t be started')}</b>
+      <span class="small">${startFailText(fail)}</span>
+      ${fast && html`<span class="small muted">${t('play.failFastHint', 'The fast player usually starts big games and ROM hacks without trouble: turn on Settings › Play › “Fast player for DS, GBA and Game Boy”, then start the game again.')}</span>`}
+    </div>
+    <div class="row">
+      ${fast && html`<button class="btn small primary" data-pad-first onClick=${() => navigate('settings', settingsLink('native'))}>${t('play.slowSettings', 'Open Settings')}</button>`}
+      <button class="btn small ghost" onClick=${() => saveDiagnostics({ startFailed: fail })}><${Icon} name="save" size=${14} />${t('play.diag', 'Save diagnostics')}</button>
+      <button class="btn small ghost" data-pad-back onClick=${onClose}>${t('play.close', 'Close game')}</button>
+    </div>
+  </div>`;
+}
+
 /** Tells the local server every minute that this game runs (state set) – and once that it stopped (null, or unmounted). */
 function usePresence(state) {
   const loop = useRef(null);
@@ -388,6 +410,7 @@ export function GameSession({ session, mode }) {
   // 3DS: the screens scaled smoothly (linear filtering) instead of crisp pixels – switchable while playing
   const [smooth3ds, setSmooth3dsState] = useState(() => ls.get('sl-3ds-smooth', false) === true);
   const [ctrFail, setCtrFail] = useState(null); // the 3DS player stopped: { message } – offers Azahar instead
+  const [startFail, setStartFail] = useState(null); // the browser player couldn't start the game (StartFailed): { message, rom }
   // "Playing now" (lib/presence.mjs, Settings › General): counted only while the game really runs – not while it loads,
   // after the 3DS player stopped, or with the setting off. Only the system and solo / Nuzlocke / SoulLink go out.
   usePresence(status?.config?.presence !== false && phase === 'running' && !ctrFail
@@ -853,6 +876,19 @@ export function GameSession({ session, mode }) {
     const onMsg = (e) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
       if (e.data?.type === 'emu-started') setPhase('running');
+      // the browser player gave up while loading (EmulatorJS' "Network Error" …): said over the game, not a black screen
+      if (e.data?.type === 'emu-failed' && target.system !== '3ds') {
+        const rom = e.data.rom && typeof e.data.rom === 'object' ? {
+          status: Number(e.data.rom.status) || 0, code: e.data.rom.code ? String(e.data.rom.code).slice(0, 40) : null,
+          error: e.data.rom.error ? String(e.data.rom.error).slice(0, 300) : null,
+          vars: e.data.rom.vars && typeof e.data.rom.vars === 'object' ? JSON.parse(JSON.stringify(e.data.rom.vars)) : null,
+        } : null;
+        const fail = { message: String(e.data.message || '').slice(0, 200), rom };
+        diag('perf', { type: 'startFailed', system: target.system, game: target.gameId || target.code || null, ...fail });
+        setStartFail(fail);
+        setPhase('error');
+        setScreenShown(true);
+      }
       // the fast player couldn't start this game: the browser emulator takes over (a new frame) – said once, calmly, so
       // a slower fast-forward has a reason (#84); why it didn't start goes into "Save diagnostics"
       if (e.data?.type === 'emu-native-failed') {
@@ -1903,7 +1939,7 @@ export function GameSession({ session, mode }) {
   const [giftFor, setGiftFor] = useState(null);
   const [watchFor, setWatchFor] = useState(null);
   const partnersShownRef = useRef(false);
-  padRef.current = { phase, overlay: !!(rulesOpen || statesOpen || soundOpen || cheatOpen || layoutOpen || ctrFail || confirmReset || pendingLoad || confirmCheat || asked || giftFor || watchFor) };
+  padRef.current = { phase, overlay: !!(rulesOpen || statesOpen || soundOpen || cheatOpen || layoutOpen || ctrFail || startFail || confirmReset || pendingLoad || confirmCheat || asked || giftFor || watchFor) };
   useEffect(() => claimPad(() => ({
     mode: modeRef.current,
     playing: padRef.current.phase !== 'error',
@@ -2152,6 +2188,7 @@ export function GameSession({ session, mode }) {
               <button class="btn small ghost" data-pad-back onClick=${() => { setConfirmCheat(null); focusGame(); }}>${t('common.cancel', 'Cancel')}</button>
             </div>`}
             ${ctrFail && html`<${CtrFailed} fail=${ctrFail} target=${target} onClose=${actions.close} />`}
+            ${startFail && !ctrFail && html`<${StartFailed} fail=${startFail} target=${target} onClose=${actions.close} />`}
           </div>
           ${launching && html`<${LaunchStage} cfg=${launchCfg} system=${target.system} dsLayout=${layout} ctrLayout=${layout3ds} frame=${frame}
             ready=${phase !== 'loading'} cover=${insertCover(library, target, manifest)} cartColor=${game?.color} title=${target.label}

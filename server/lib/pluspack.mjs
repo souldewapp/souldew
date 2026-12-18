@@ -96,7 +96,7 @@ export function createPlusPack({ dir, devDir = process.env.SLS_PLUS_DEV_PACK || 
   function prune(keep = new Set()) {
     if (!existsSync(filesDir)) return;
     for (const name of readdirSync(filesDir)) {
-      if (keep.has(name) || !/^[0-9a-f]{64}\.sdp(\.\d+\.tmp)?$/.test(name)) continue;
+      if (keep.has(name) || !/^[0-9a-f]{64}\.sdp(\.\d+(-\d+)*\.tmp)?$/.test(name)) continue;
       rmSync(join(filesDir, name), { force: true });
     }
     try {

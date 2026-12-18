@@ -5938,5 +5938,11 @@
   "zone.live": "Quién juega",
   "zone.pairs": "Parejas vinculadas",
   "zone.place": "Lugar",
-  "zone.right": "Derecha"
+  "zone.right": "Derecha",
+  "play.failTitle": "No se pudo iniciar el juego",
+  "play.failMemory": "El archivo del juego es demasiado grande para la memoria del reproductor del navegador en este ordenador.",
+  "play.failRom": "souldew no pudo pasar el archivo del juego al reproductor del navegador.",
+  "play.failEngineSaid": "El reproductor del navegador se detuvo al iniciar el juego ({message}).",
+  "play.failEngine": "El reproductor del navegador se detuvo al iniciar el juego.",
+  "play.failFastHint": "El reproductor rápido suele iniciar sin problemas los juegos grandes y los ROM hacks: activa Ajustes › Jugar › «Reproductor rápido para DS, GBA y Game Boy» y vuelve a iniciar el juego."
 }

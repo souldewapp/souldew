@@ -5938,5 +5938,11 @@
   "zone.live": "Wer spielt",
   "zone.pairs": "Verlinkte Paare",
   "zone.place": "Ort",
-  "zone.right": "Rechts"
+  "zone.right": "Rechts",
+  "play.failTitle": "Das Spiel konnte nicht gestartet werden",
+  "play.failMemory": "Die Spieldatei ist zu groß für den Speicher des Browser-Players auf diesem Computer.",
+  "play.failRom": "souldew konnte die Spieldatei nicht an den Browser-Player übergeben.",
+  "play.failEngineSaid": "Der Browser-Player hat beim Starten des Spiels aufgehört ({message}).",
+  "play.failEngine": "Der Browser-Player hat beim Starten des Spiels aufgehört.",
+  "play.failFastHint": "Der schnelle Player startet große Spiele und ROM-Hacks meist problemlos: Schalte Einstellungen › Spielen › „Schneller Player für DS, GBA und Game Boy“ ein und starte das Spiel dann neu."
 }

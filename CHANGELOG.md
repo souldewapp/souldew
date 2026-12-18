@@ -25,6 +25,11 @@
 - **DS: "Blow into the microphone":** a new key/controller button in Settings › Controls (`B` by default) for the places
   a game wants you to blow into the microphone, like Platinum's Underground traps. Hold it to blow. Works in the fast
   player, and in link sessions when everyone is on 3.3.3.
+- **Big ROM hacks start in the browser player** (#110): a ROM hack like Boundless Black 2 could end in a black screen
+  with a red "Network Error" – when souldew was still preparing the hack for the Library's details while you pressed
+  Play, both tried to save the patched game at once and the player's copy failed. Now that can't clash any more. And if
+  a game really can't be started, souldew says why in plain words (for example that the patch doesn't fit your copy of
+  the game) and, when it's turned off, points you to the fast player.
 
 ## 3.3.2
 

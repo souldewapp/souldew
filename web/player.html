@@ -351,10 +351,47 @@
         try {
           if (typeof path === 'string' && /^https?:/i.test(path) && new URL(path).origin !== location.origin) return Promise.resolve(-1);
         } catch (err) { /* not a URL – local path */ }
+        if (path === window.EJS_gameUrl && rest[2]?.method === 'GET') return downloadGame(path, rest[0]);
         return downloadFile.call(this, path, ...rest);
+      };
+      // EmulatorJS shows "Network Error" (or another error) over a black screen and stops: the play view says what
+      // happened in plain words instead, and what helps (ticket #110)
+      const startGameError = cls.prototype.startGameError;
+      cls.prototype.startGameError = function (message) {
+        window.parent?.postMessage({ type: 'emu-failed', message: String(message || ''), rom: romFailure }, location.origin);
+        return startGameError.call(this, message);
       };
     },
   });
+  // The game file, fetched as EmulatorJS does (same progress text) – but a failure keeps what the server said
+  // ({ error, code, vars }: a patch that doesn't fit the copy of the game …) for the play view; EmulatorJS only knows -1.
+  let romFailure = null;
+  function downloadGame(path, progressCB) {
+    return new Promise((done) => {
+      const xhr = new XMLHttpRequest();
+      if (typeof progressCB === 'function') {
+        xhr.addEventListener('progress', (e) => progressCB(e.total ? ` ${Math.floor((e.loaded / e.total) * 100)}%` : ` ${(e.loaded / 1048576).toFixed(2)}MB`));
+      }
+      xhr.onload = () => {
+        const ok = xhr.status >= 200 && xhr.status < 300;
+        // (null: the browser couldn't hold the whole file in memory)
+        if (ok && xhr.response) return done({ data: xhr.response, headers: { 'content-length': xhr.getResponseHeader('content-length') } });
+        let body = null;
+        try {
+          body = JSON.parse(new TextDecoder().decode(xhr.response));
+        } catch (err) { /* not the server's JSON */ }
+        romFailure = { status: xhr.status, code: ok ? 'romNoMemory' : body?.code || null, error: body?.error || null, vars: body?.vars || null };
+        done(-1);
+      };
+      xhr.onerror = () => {
+        romFailure = { status: 0, code: null, error: null, vars: null };
+        done(-1);
+      };
+      xhr.responseType = 'arraybuffer';
+      xhr.open('GET', path, true);
+      xhr.send();
+    });
+  }
   async function beforeRom(gm) {
     // RetroArch draws its own notices ("Fast-Forward.", "Saved state …") into the picture – the app shows
     // its own. The config is read when the core starts, right after this.

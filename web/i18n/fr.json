@@ -5938,5 +5938,11 @@
   "zone.live": "Qui joue",
   "zone.pairs": "Paires liées",
   "zone.place": "Lieu",
-  "zone.right": "Droite"
+  "zone.right": "Droite",
+  "play.failTitle": "Le jeu n’a pas pu démarrer",
+  "play.failMemory": "Le fichier du jeu est trop gros pour la mémoire du lecteur navigateur sur cet ordinateur.",
+  "play.failRom": "souldew n’a pas pu transmettre le fichier du jeu au lecteur navigateur.",
+  "play.failEngineSaid": "Le lecteur navigateur s’est arrêté en lançant le jeu ({message}).",
+  "play.failEngine": "Le lecteur navigateur s’est arrêté en lançant le jeu.",
+  "play.failFastHint": "Le lecteur rapide lance en général sans souci les gros jeux et les ROM hacks : active Paramètres › Jouer › « Lecteur rapide pour DS, GBA et Game Boy », puis relance le jeu."
 }

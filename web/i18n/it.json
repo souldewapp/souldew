@@ -5938,5 +5938,11 @@
   "zone.live": "Chi gioca",
   "zone.pairs": "Coppie collegate",
   "zone.place": "Luogo",
-  "zone.right": "Destra"
+  "zone.right": "Destra",
+  "play.failTitle": "Non è stato possibile avviare il gioco",
+  "play.failMemory": "Il file del gioco è troppo grande per la memoria del lettore nel browser su questo computer.",
+  "play.failRom": "souldew non è riuscito a passare il file del gioco al lettore nel browser.",
+  "play.failEngineSaid": "Il lettore nel browser si è fermato mentre avviava il gioco ({message}).",
+  "play.failEngine": "Il lettore nel browser si è fermato mentre avviava il gioco.",
+  "play.failFastHint": "Il lettore veloce di solito avvia senza problemi i giochi grandi e le ROM hack: attiva Impostazioni › Gioca › «Lettore veloce per DS, GBA e Game Boy», poi riavvia il gioco."
 }
