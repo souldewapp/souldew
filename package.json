@@ -55,7 +55,7 @@
     "eslint": "9.39.4",
     "globals": "14.0.0"
   },
-  "main": "electron/main.mjs",
+  "main": "electron/start.mjs",
   "desktopName": "souldew.desktop",
   "author": "souldew",
   "build": {

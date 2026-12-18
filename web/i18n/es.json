@@ -5949,5 +5949,10 @@
   "err.saveImportTooBig3ds": "Este archivo ocupa {size} – demasiado para una copia de partida de 3DS (como mucho {max}). Elige la carpeta que Checkpoint o JKSM creó para este juego, o un zip solo de esa carpeta.",
   "err.saveImportTooBigGame": "Este archivo ocupa {size} – es el juego en sí, no su partida. Una partida de este juego ocupa como mucho {max}: elige el archivo de partida – suele terminar en .sav.",
   "err.saveImportTooBigState": "Este archivo ocupa {size} – es un estado guardado, no la partida del juego. Una partida de este juego ocupa como mucho {max}: elige el archivo .sav que guarda el emulador (guarda antes en el juego para que esté al día).",
-  "err.saveImportTooBigArchive": "Este archivo ocupa {size} – souldew no puede buscar la partida dentro. Descomprímelo y elige el archivo .sav: una partida de este juego ocupa como mucho {max}."
+  "err.saveImportTooBigArchive": "Este archivo ocupa {size} – souldew no puede buscar la partida dentro. Descomprímelo y elige el archivo .sav: una partida de este juego ocupa como mucho {max}.",
+  "app.brokenTitle": "Faltan archivos de souldew",
+  "app.brokenText": "Falta una parte de souldew en este ordenador; lo más probable es que una actualización no terminara. Vuelve a descargar el instalador desde souldew.app y ejecútalo. Tus runs y partidas guardadas están a salvo: se guardan en su propia carpeta y el instalador no las toca.",
+  "app.brokenMissing": "Falta: {file}",
+  "app.brokenDownload": "Abrir souldew.app",
+  "app.brokenClose": "Cerrar"
 }

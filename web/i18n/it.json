@@ -5949,5 +5949,10 @@
   "err.saveImportTooBig3ds": "Questo file è di {size} – troppo grande per un backup di salvataggio 3DS (al massimo {max}). Scegli la cartella che Checkpoint o JKSM ha creato per questo gioco, o uno zip solo di quella cartella.",
   "err.saveImportTooBigGame": "Questo file è di {size} – è il gioco stesso, non il suo salvataggio. Un salvataggio di questo gioco è al massimo di {max}: scegli invece il file di salvataggio – di solito finisce in .sav.",
   "err.saveImportTooBigState": "Questo file è di {size} – è uno stato salvato, non il salvataggio del gioco. Un salvataggio di questo gioco è al massimo di {max}: scegli il file .sav che tiene l’emulatore (salva prima nel gioco, così è aggiornato).",
-  "err.saveImportTooBigArchive": "Questo file è di {size} – souldew non può cercarci dentro il salvataggio. Estrailo e scegli il file .sav: un salvataggio di questo gioco è al massimo di {max}."
+  "err.saveImportTooBigArchive": "Questo file è di {size} – souldew non può cercarci dentro il salvataggio. Estrailo e scegli il file .sav: un salvataggio di questo gioco è al massimo di {max}.",
+  "app.brokenTitle": "Mancano dei file di souldew",
+  "app.brokenText": "Manca una parte di souldew su questo computer: probabilmente un aggiornamento non è finito. Scarica di nuovo il programma di installazione da souldew.app e avvialo. Le tue run e i tuoi salvataggi sono al sicuro: stanno in una cartella a parte e il programma di installazione non li tocca.",
+  "app.brokenMissing": "Manca: {file}",
+  "app.brokenDownload": "Apri souldew.app",
+  "app.brokenClose": "Chiudi"
 }

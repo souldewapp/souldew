@@ -15,6 +15,7 @@ import { grantPicked } from '../server/lib/grants.mjs';
 import { chromiumSwitches, startDecision, crashDecision, gpuInfoSummary, safeGraphicsRequested, withoutSafeGraphics } from '../shared/gpu.mjs';
 import { sameOrigin, safeExternalUrl, subframeNavigationAllowed, permissionAllowed, isTrustedIpcSender, titleBarColors, initialWindowSize, signInUrl, overviewNavigationAllowed, undockPlacement, OVERVIEW_PATH, UNDOCK_SIZES } from './guards.mjs';
 import { appLang, textsFor } from './texts.mjs';
+import { brokenInstall, reportBrokenInstall } from './brokeninstall.mjs';
 import { validUiScale, fitUiScale, windowChromeAt } from '../shared/uiscale.mjs';
 import { startMode, readPointer, writePointer, targetFor, planCopy, freeSpace, oldCopyInfo, removeOldCopy, forgetMovedAway, moveEntry, onFatDrive, largestFile, FAT_MAX, HEADROOM } from '../server/lib/datamove.mjs';
 import { samePath } from '../server/lib/fsutil.mjs';
@@ -929,6 +930,9 @@ app.whenReady().then(async () => {
   } catch (e) {
     gpuStartOk(); // not the graphics backend's fault – it doesn't count as a failed start
     const t = mainTexts();
+    // a file of the app missing (an update that didn't finish, #111): the plain message, not the stack
+    const broken = brokenInstall(e, { appDir: app.getAppPath(), packaged: app.isPackaged });
+    if (broken) return reportBrokenInstall(broken, { app, dialog, shell }, t);
     dialog.showErrorBox(t('app.startFailed', 'souldew couldn’t start'), String(e?.stack || e));
     app.quit();
   }

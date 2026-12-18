@@ -35,6 +35,10 @@
   now tells you right away how big the file is, how big a save of the game can be, what the file probably is and to
   pick the `.sav` file instead. A zip of a game's folder (the game next to its save) works now too: souldew takes the
   save out of it.
+- **Windows: an unfinished update says what to do** (#111): when an update didn't finish and part of souldew was
+  missing, souldew only showed a technical error ("Cannot find module …") and closed. Now it tells you plainly that
+  souldew's files are incomplete, that your runs and saves are safe, and to download the installer again from
+  souldew.app – with a button that opens the page.
 
 ## 3.3.2
 
