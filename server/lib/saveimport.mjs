@@ -14,7 +14,7 @@ import { join, dirname, basename } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { writeFileAtomic, httpError } from './fsutil.mjs';
 import { listZip, readZipEntry, writeZip } from './zip.mjs';
-import { normalizeSave, checkSaveForGame, familySize, familyClock, familyOfGame, ctrImportFiles, saveFileError, SAVE_EXTENSIONS } from '../../shared/savefile.mjs';
+import { normalizeSave, checkSaveForGame, familySize, familyClock, familyOfGame, ctrImportFiles, saveFileError, saveTooBigError, SAVE_EXTENSIONS } from '../../shared/savefile.mjs';
 
 /** How many import backups a save keeps (the oldest go – the graveyard's backups in a run folder are never touched). */
 export const KEEP_BACKUPS = 12;
@@ -37,16 +37,56 @@ export function fsFailure(e, what = 'write') {
 }
 
 /** A shared/savefile.mjs error (a code, values) as an HTTP error; anything else as it is. */
-const asHttp = (e) => (e?.status ? e : e?.code && /^saveImport/.test(e.code) ? httpError(e.code === 'saveImportNocash' ? 415 : 422, e.message, e.code, e.vars) : e);
+export const asHttp = (e) => (e?.status ? e : e?.code && /^saveImport/.test(e.code)
+  ? httpError(e.code === 'saveImportNocash' ? 415 : e.code === 'saveImportTooBig' ? 413 : 422, e.message, e.code, e.vars) : e);
 
-/** A zip with one save in it (players zip their saves to send them): that save; anything else: the bytes as they are. */
-export function unzipSingleSave(bytes, tmpDir) {
-  if (!(bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04)) return { bytes, name: null };
-  const files = readZipFiles(bytes, tmpDir, { max: 1024 * 1024 * 2 });
-  const saves = files.filter((f) => SAVE_EXTENSIONS.includes((f.path.split('.').pop() || '').toLowerCase()));
+/** The most a zip entry may hold to be read as a save (a DS save is 1 MB). */
+const ZIP_SAVE_MAX = 1024 * 1024 * 2;
+
+/** Is this a zip's first local header? */
+export const isZip = (bytes) => bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+
+/**
+ * The save in a zip file on disk: the one file with a save's extension (.sav, .dsv …), or the only file. Only that one
+ * is read – a zip of a game's folder holds the game (up to 512 MB) next to its save (#114), and macOS' "._" copies and
+ * __MACOSX folder don't count. `system`: for the message when the only file is far too big to be a save.
+ */
+export function saveFromZipFile(file, { system = null } = {}) {
+  let entries;
+  try {
+    entries = listZip(file);
+  } catch (e) {
+    throw httpError(422, `Not a zip file: ${e.message}`, 'saveImportFormat', { detail: 'zip' });
+  }
+  const files = entries.filter((en) => en.name && !en.name.endsWith('/') && !/(^|\/)__MACOSX\//.test(en.name) && !basename(en.name).startsWith('._'));
+  const saves = files.filter((en) => SAVE_EXTENSIONS.includes((en.name.split('.').pop() || '').toLowerCase()));
   const pick = saves.length === 1 ? saves[0] : files.length === 1 ? files[0] : null;
   if (!pick) throw httpError(422, 'The zip doesn’t hold exactly one save', 'saveImportZip', { n: saves.length || files.length });
-  return { bytes: pick.bytes, name: basename(pick.path) };
+  if (pick.uncompSize > ZIP_SAVE_MAX) {
+    if (system) throw asHttp(saveTooBigError(pick.uncompSize, system, pick.name));
+    throw httpError(422, 'Too large for a save', 'saveImportSize', { size: `${Math.round(pick.uncompSize / 1024)} KB`, bytes: pick.uncompSize, sizes: '' });
+  }
+  let bytes;
+  try {
+    bytes = new Uint8Array(readZipEntry(file, pick));
+  } catch (e) {
+    throw httpError(422, `The zip can’t be read: ${e.message}`, 'saveImportFormat', { detail: 'zip' });
+  }
+  return { bytes, name: basename(pick.name) };
+}
+
+/** A zip with one save in it (players zip their saves to send them): that save; anything else: the bytes as they are. */
+export function unzipSingleSave(bytes, tmpDir, { system = null } = {}) {
+  if (!isZip(bytes)) return { bytes, name: null };
+  mkdirSync(tmpDir, { recursive: true });
+  const dir = mkdtempSync(join(tmpDir, 'saveimport-'));
+  const file = join(dir, 'upload.zip');
+  try {
+    writeFileSync(file, bytes);
+    return saveFromZipFile(file, { system });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Every file of a zip (in memory – saves are small): [{ path, bytes }]. `max`: the most one file or all may hold. */

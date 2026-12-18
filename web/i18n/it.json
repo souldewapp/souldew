@@ -5944,5 +5944,10 @@
   "play.failRom": "souldew non è riuscito a passare il file del gioco al lettore nel browser.",
   "play.failEngineSaid": "Il lettore nel browser si è fermato mentre avviava il gioco ({message}).",
   "play.failEngine": "Il lettore nel browser si è fermato mentre avviava il gioco.",
-  "play.failFastHint": "Il lettore veloce di solito avvia senza problemi i giochi grandi e le ROM hack: attiva Impostazioni › Gioca › «Lettore veloce per DS, GBA e Game Boy», poi riavvia il gioco."
+  "play.failFastHint": "Il lettore veloce di solito avvia senza problemi i giochi grandi e le ROM hack: attiva Impostazioni › Gioca › «Lettore veloce per DS, GBA e Game Boy», poi riavvia il gioco.",
+  "err.saveImportTooBig": "Questo file è di {size} – troppo grande per un salvataggio: un salvataggio di questo gioco è al massimo di {max}. Probabilmente è il file del gioco, uno stato salvato (.ds1, .mln, .state …) o uno zip con altro dentro. Scegli il file .sav.",
+  "err.saveImportTooBig3ds": "Questo file è di {size} – troppo grande per un backup di salvataggio 3DS (al massimo {max}). Scegli la cartella che Checkpoint o JKSM ha creato per questo gioco, o uno zip solo di quella cartella.",
+  "err.saveImportTooBigGame": "Questo file è di {size} – è il gioco stesso, non il suo salvataggio. Un salvataggio di questo gioco è al massimo di {max}: scegli invece il file di salvataggio – di solito finisce in .sav.",
+  "err.saveImportTooBigState": "Questo file è di {size} – è uno stato salvato, non il salvataggio del gioco. Un salvataggio di questo gioco è al massimo di {max}: scegli il file .sav che tiene l’emulatore (salva prima nel gioco, così è aggiornato).",
+  "err.saveImportTooBigArchive": "Questo file è di {size} – souldew non può cercarci dentro il salvataggio. Estrailo e scegli il file .sav: un salvataggio di questo gioco è al massimo di {max}."
 }

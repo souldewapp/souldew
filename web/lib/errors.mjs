@@ -71,6 +71,14 @@ const TEXTS = {
   noSaveYet: () => t('err.noSaveYet', 'No save file yet'),
   // importing a save (server/lib/saveimport.mjs, shared/savefile.mjs)
   saveImportSize: (v) => t('err.saveImportSize', 'This file is {size} – no cartridge of this system saves that much. Save files here are {sizes}.', v),
+  // far too big to be a save (#114): what the file probably is, by its name (shared/savefile.mjs bigFileKind)
+  saveImportTooBig: (v) => (v.system === '3ds'
+    ? t('err.saveImportTooBig3ds', 'This file is {size} – far too big for a 3DS save backup (at most {max}). Pick the folder Checkpoint or JKSM made for this game, or a zip of just that folder.', v)
+    : {
+      game: t('err.saveImportTooBigGame', 'This file is {size} – that’s the game itself, not its save. A save of this game is at most {max}: pick the save file instead – it usually ends in .sav.', v),
+      state: t('err.saveImportTooBigState', 'This file is {size} – it’s a save state, not the game’s save. A save of this game is at most {max}: pick the .sav file the emulator keeps (save in the game first, so it’s up to date).', v),
+      archive: t('err.saveImportTooBigArchive', 'This file is {size} – souldew can’t look for the save in it. Unpack it and pick the .sav file: a save of this game is at most {max}.', v),
+    }[v.what] || t('err.saveImportTooBig', 'This file is {size} – far too big for a save: a save of this game is at most {max}. It’s probably the game file, a save state (.ds1, .mln, .state …) or a zip with more in it. Pick the .sav file.', v)),
   saveImportEmpty: () => t('err.saveImportEmpty', 'This file holds no save – nothing was ever saved in it.'),
   saveImportNocash: () => t('err.saveImportNocash', 'This is a No$GBA save in its own format. Export it as a raw .sav in No$GBA first.'),
   saveImportFormat: () => t('err.saveImportFormat', 'This file can’t be read as a save.'),

@@ -5944,5 +5944,10 @@
   "play.failRom": "souldew no pudo pasar el archivo del juego al reproductor del navegador.",
   "play.failEngineSaid": "El reproductor del navegador se detuvo al iniciar el juego ({message}).",
   "play.failEngine": "El reproductor del navegador se detuvo al iniciar el juego.",
-  "play.failFastHint": "El reproductor rápido suele iniciar sin problemas los juegos grandes y los ROM hacks: activa Ajustes › Jugar › «Reproductor rápido para DS, GBA y Game Boy» y vuelve a iniciar el juego."
+  "play.failFastHint": "El reproductor rápido suele iniciar sin problemas los juegos grandes y los ROM hacks: activa Ajustes › Jugar › «Reproductor rápido para DS, GBA y Game Boy» y vuelve a iniciar el juego.",
+  "err.saveImportTooBig": "Este archivo ocupa {size} – demasiado para una partida: una partida de este juego ocupa como mucho {max}. Seguramente es el archivo del juego, un estado guardado (.ds1, .mln, .state …) o un zip con más cosas. Elige el archivo .sav.",
+  "err.saveImportTooBig3ds": "Este archivo ocupa {size} – demasiado para una copia de partida de 3DS (como mucho {max}). Elige la carpeta que Checkpoint o JKSM creó para este juego, o un zip solo de esa carpeta.",
+  "err.saveImportTooBigGame": "Este archivo ocupa {size} – es el juego en sí, no su partida. Una partida de este juego ocupa como mucho {max}: elige el archivo de partida – suele terminar en .sav.",
+  "err.saveImportTooBigState": "Este archivo ocupa {size} – es un estado guardado, no la partida del juego. Una partida de este juego ocupa como mucho {max}: elige el archivo .sav que guarda el emulador (guarda antes en el juego para que esté al día).",
+  "err.saveImportTooBigArchive": "Este archivo ocupa {size} – souldew no puede buscar la partida dentro. Descomprímelo y elige el archivo .sav: una partida de este juego ocupa como mucho {max}."
 }

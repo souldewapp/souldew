@@ -30,6 +30,11 @@
   Play, both tried to save the patched game at once and the player's copy failed. Now that can't clash any more. And if
   a game really can't be started, souldew says why in plain words (for example that the patch doesn't fit your copy of
   the game) and, when it's turned off, points you to the fast player.
+- **Importing a save says what's wrong with a file** (#114): picking a file far too big for a save – the game itself,
+  a save state like `.ds1`, `.mln` or `.state`, or a zip with more in it – only answered "Request too large". souldew
+  now tells you right away how big the file is, how big a save of the game can be, what the file probably is and to
+  pick the `.sav` file instead. A zip of a game's folder (the game next to its save) works now too: souldew takes the
+  save out of it.
 
 ## 3.3.2
 
