@@ -1036,7 +1036,7 @@ export function RulesTab() {
       ? html`<${NuzlockeRules} value=${r} onChange=${set} />`
       : html`<section class="panel stack">
       <h2>${t('rules.options', 'Options')}</h2>
-      <${SoulLinkRules} value=${r} onChange=${set} players=${n} disabled=${locked} />
+      <${SoulLinkRules} value=${r} onChange=${set} players=${n} disabled=${locked} hostName=${hostName} />
       ${!linkUnavailable(manifest.game) && html`<${LinkRules} value=${r} onChange=${set} disabled=${locked} />`}
       ${RAID_SYSTEMS.includes(manifest.game?.system) && html`<${RaidRules} value=${r} onChange=${set} disabled=${locked} />`}
       <${GiftRule} value=${r} onChange=${set} disabled=${locked} />

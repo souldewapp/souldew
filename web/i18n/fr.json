@@ -2717,6 +2717,7 @@
   "cap.grandTrial": "Grande épreuve : {name}",
   "cap.atHeld": "À la limite – l’EXP est retenue jusqu’au combat contre {boss}.",
   "cap.hardOff": "Limite stricte non appliquée dans ce jeu :",
+  "cap.hardOffName": "Limite stricte non appliquée dans le jeu de {name} :",
   "cap.hardWhyBrowser": "il tourne dans le lecteur du navigateur – c’est le lecteur rapide qui l’applique.",
   "cap.hardWhyEngine": "il tourne dans le moteur souldew (bêta) – c’est le lecteur rapide qui l’applique.",
   "cap.hardWhyLink": "pas pendant une connexion.",

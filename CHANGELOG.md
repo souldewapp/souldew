@@ -39,6 +39,21 @@
   missing, souldew only showed a technical error ("Cannot find module …") and closed. Now it tells you plainly that
   souldew's files are incomplete, that your runs and saves are safe, and to download the installer again from
   souldew.app – with a button that opens the page.
+- **FireRed/LeafGreen: Rare Candies and the other cheats with a big stack in your bag** (ticket #113): FireRed and
+  LeafGreen let you carry up to 999 of an item, but souldew only accepted a bag with at most 99 of each. With 100 or
+  more Poké Balls (or Potions), the cheats answered "Your bag wasn't found", the Poké Ball count stayed empty and gifts
+  between partners couldn't reach your bag. Stacks up to 999 now work there, and cheats fill a stack up to 999 like the
+  game itself.
+- **3DS: the battle panel leaves after a trainer battle:** in Omega Ruby/Alpha Sapphire and X/Y the game doesn't always
+  clear a trainer battle from its memory, so the battle helper could stay on screen after the battle and the cheats
+  refused with "Not during a battle". souldew now sees the battle is over as soon as the game hands the results back to
+  your team, and the panel no longer comes back after your next wild battle. The same safety net covers Sun/Moon and
+  Ultra Sun/Ultra Moon.
+- **Hard level cap: everyone sees when a partner's game can't hold it.** The host's hard cap holds in each player's
+  game in the fast player – and when a partner's game can't hold it (it runs in the browser player or the souldew
+  engine, or it's a version souldew hasn't tested the hard cap on), only that partner saw why. Now the run strip of
+  every player says so too, with the partner's name and the reason. On a partner's computer the greyed-out hard cap
+  switch now says that only the host can change it – the switches around it say so when you point at them.
 
 ## 3.3.2
 

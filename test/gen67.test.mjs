@@ -998,3 +998,87 @@ test('diagnostics (#78): a slot that holds data but is turned down says why – 
   assert.equal(seen.length, 1);
   assert.deepEqual([seen[0].type, seen[0].count, seen[0].rejected[0].why], ['party3ds', 1, 'status']);
 });
+
+// ---- the end of a battle (Discord, Omega Ruby: "the trainer GUI won't leave after a battle, not letting me use rare
+// candies") ------------------------------------------------------------------------------------------------------------
+// Gen 6 has no in-battle flag: a battle runs while its base holds both sides – and a trainer battle's base isn't always
+// cleared afterwards. The team as the party keeps it only changes when the game writes the battle's results back.
+const ORAS_TEAM = [{ key: 'a-1-1', species: 255, level: 16, maxHp: 45, hp: 45, status: 0, item: 0, moves: [10, 45], summary: { evs: [0, 4, 0, 0, 0, 0] } },
+  { key: 'b-1-1', species: 261, level: 12, maxHp: 34, hp: 34, status: 0, item: 0, moves: [33], summary: { evs: [0, 0, 0, 0, 0, 0] } }];
+/** Omega Ruby's trainer base: the two of the team, Roxanne's two, the battle's own copy behind them. */
+function orasTrainer({ hp = [45, 34], foeHp = [40, 42], sent = [0, 10000], foes = [{ species: 74, level: 12 }, { species: 299, level: 14 }] } = {}) {
+  const b = new Uint8Array(580 * 24);
+  const all = [
+    ...ORAS_TEAM.map((m, i) => ({ species: m.species, maxHp: m.maxHp, hp: hp[i], level: m.level, slot: i, sent: sent[i] })),
+    ...foes.map((f, i) => ({ species: f.species, maxHp: [40, 42][i], hp: foeHp[i], level: f.level, slot: 12 + i, sent: i ? 10000 : 0 })),
+  ];
+  [...all, ...all].forEach((m, i) => battler6(b, i * 580, { ...m, exp: 0x1000 + i % all.length }));
+  return b;
+}
+const team = (patch = {}) => ORAS_TEAM.map((m, i) => ({ ...m, ...(patch[i] || {}) }));
+
+test('the end of a battle (Gen 6): a trainer battle left in memory ends once the game writes the results into the team', () => {
+  const oras = addresses.games.find((g) => g.id === 'oras');
+  const state = {};
+  const read = (b, party = team(), base = 0x08205d0c) => readGen67Battle(oras, memory({ [base]: b }), party, state);
+  // the battle running: the team doesn't change, however long the player sits in a menu
+  assert.equal(read(orasTrainer()).kind, 'trainer');
+  for (let i = 0; i < 6; i++) assert.equal(read(orasTrainer({ hp: [30, 34], foeHp: [12, 42] }))?.kind, 'trainer', `menu ${i}`);
+  // the last hit – and the closing messages: the battle's memory stands still
+  const last = orasTrainer({ hp: [30, 34], foeHp: [0, 0], sent: [0, 10000] });
+  for (let i = 0; i < 3; i++) assert.equal(read(last)?.kind, 'trainer');
+  // the results written back (HP, a level, EVs): over once two reads agree – and it stays over
+  const after = team({ 0: { hp: 33, level: 17, maxHp: 48, summary: { evs: [0, 6, 0, 0, 0, 0] } } });
+  assert.equal(read(last, after)?.kind, 'trainer', 'one read is no end yet');
+  assert.equal(read(last, after), null);
+  assert.equal(read(last, after), null);
+  assert.equal(read(last, team({ 0: { hp: 48, level: 17, maxHp: 48 } })), null, 'healed – still over');
+  assert.equal(read(last, null), null, 'a read without the team – still over');
+  // a wild battle after it: shown; its base cleared, the trainer battle left behind doesn't come back
+  const wild = new Uint8Array(580 * 24);
+  battler6(wild, 0, { species: 255, maxHp: 48, hp: 48, level: 17, slot: 0, sent: 0 });
+  battler6(wild, 580, { species: 263, maxHp: 20, hp: 20, level: 8, slot: 12, sent: 0 });
+  assert.equal(readGen67Battle(oras, memory({ 0x082041fc: wild, 0x08205d0c: last }), team(), state).kind, 'wild');
+  assert.equal(readGen67Battle(oras, memory({ 0x082041fc: new Uint8Array(580 * 24), 0x08205d0c: last }), team(), state), null);
+  // the next trainer: a battle of its own
+  assert.equal(read(orasTrainer({ foes: [{ species: 41, level: 10 }, { species: 41, level: 11 }] })).kind, 'trainer');
+});
+
+test('the end of a battle (Gen 6): never in the middle of one – a change of the team right behind the battle\'s own, another party read, a battle that moves on', () => {
+  const oras = addresses.games.find((g) => g.id === 'oras');
+  const state = {};
+  const read = (b, party = team()) => readGen67Battle(oras, memory({ 0x08205d0c: b }), party, state);
+  const b1 = orasTrainer({ hp: [40, 34] });
+  read(orasTrainer());
+  // the team changes right as the battle does (no stand-still before it): taken as the team, no end
+  for (let i = 0; i < 4; i++) assert.equal(read(b1, team({ 0: { hp: 40 } }))?.kind, 'trainer');
+  // another party read for a moment (not the player's Pokémon): no end
+  const other = [{ ...ORAS_TEAM[0], key: 'x-9-9' }];
+  for (let i = 0; i < 4; i++) assert.equal(read(b1, other)?.kind, 'trainer', `other ${i}`);
+  // one odd read of the team, then the old one again: no end
+  assert.equal(read(b1, team({ 0: { hp: 1 } }))?.kind, 'trainer');
+  assert.equal(read(b1, team({ 0: { hp: 40 } }))?.kind, 'trainer');
+  assert.equal(read(b1, team({ 0: { hp: 40 } }))?.kind, 'trainer');
+  // no team given (a reader without it): the battle as before
+  assert.equal(readGen67Battle(oras, memory({ 0x08205d0c: b1 }), null, {}).kind, 'trainer');
+});
+
+test('the end of a battle (Gen 6): the player\'s first block cleared – what is left behind it is no battle', () => {
+  const oras = addresses.games.find((g) => g.id === 'oras');
+  const b = orasTrainer();
+  b.fill(0, 0, 580 * 4); // the first copy cleared, the battle's own copy (blocks 4–7) left
+  assert.equal(readGen67Battle(oras, memory({ 0x08205d0c: b }), team(), {}), null);
+});
+
+test('the end of a battle (Gen 7): a battle flag left set ends the same way', () => {
+  const usum = addresses.games.find((g) => g.id === 'usum');
+  const blocks = new Uint8Array(816 * 24);
+  battleBlock(blocks, 0, { species: 722, maxHp: 23, hp: 20, level: 5, slot: 0 });
+  battleBlock(blocks, 816 * 12, { species: 734, maxHp: 16, hp: 0, level: 3, slot: 12 });
+  const mem = memory({ 0x30002770: blocks, 0x33fc1f65: Uint8Array.of(1), 0x33fc1f44: Uint8Array.of(1) });
+  const party = (hp) => [{ key: 'r-1-1', species: 722, level: 5, maxHp: 23, hp, status: 0, item: 0, moves: [33], summary: { evs: [0, 0, 0, 0, 0, 0] } }];
+  const state = {};
+  for (let i = 0; i < 3; i++) assert.equal(readGen67Battle(usum, mem, party(23), state)?.kind, 'trainer');
+  assert.equal(readGen67Battle(usum, mem, party(20), state)?.kind, 'trainer');
+  assert.equal(readGen67Battle(usum, mem, party(20), state), null);
+});

@@ -9,6 +9,7 @@ import { speciesName, speciesFormName, typeLabel, moveName, romTypesNow, pokeapi
 import {
   party as partyAreas, live, pairState, encounter, levelCap, capEstimateText, rules as getRules, dupeOf, players as getPlayers,
   areaName, causeText, slotsOf, othersOf, openAreas, isNuzlocke, isTogether, pairTypeClash, typeHelpOn, progression, lives as getLives, livesFor, modeStateOf,
+  hardCapMisses,
 } from '../lib/run.mjs';
 import { statusOf, statusLabel, shownLevel } from './party.mjs';
 import { ModeMarks, modeMarkLabel, marksOfState, runStripModes } from './modes.mjs';
@@ -86,6 +87,8 @@ export function RunStrip({ mine, onRules }) {
   const modeChips = runStripModes(doc, manifest, me);
   // the hard level cap is on, but this game can't hold it: why, in one quiet line
   const hardOff = hardCapOn(r) ? hardCapWhy(doc.get(`hardcap:${me}`, null)?.why) : null;
+  // … and a partner's game that can't hold the host's rule: the same line with their name (before, only they saw it)
+  const hardOthers = hardCapMisses(doc, manifest, me).map((x) => hardCapWhy(x.why, x.name)).filter(Boolean);
   const open = solo ? openAreas(doc, manifest, me).length : null;
   // the lives rule: what is left of the pool this player spends from (shared, or their own)
   const rule = getLives(doc, manifest);
@@ -104,6 +107,7 @@ export function RunStrip({ mine, onRules }) {
     </div>
     ${estimated && html`<p class="tiny muted rs-est">${estimated}</p>`}
     ${hardOff && html`<p class="tiny muted rs-hard">${hardOff}</p>`}
+    ${hardOthers.map((line) => html`<p class="tiny muted rs-hard" key=${line}>${line}</p>`)}
     ${state === 'near' && top === cap && heldCap(doc, me) === cap ? html`<p class="rs-warn held">${t('cap.atHeld', 'At the cap – EXP is held until {boss}.', { boss: boss?.name || t('cap.nextBoss', 'the next boss') })}</p>`
       : state === 'near' && html`<p class="rs-warn near">${top === cap ? t('cap.at', 'At the cap – don’t level further before {boss}.', { boss: boss?.name || '' }) : t('cap.near', 'Close to the cap: {n} level left.|Close to the cap: {n} levels left.', { n: cap - top, count: cap - top })}</p>`}
     ${state === 'over' && html`<p class="rs-warn over">${t('cap.over', 'Over the cap! Level {lv} > {cap} – box or swap before the next boss.', { lv: top, cap })}</p>`}
@@ -123,8 +127,9 @@ export function RunStrip({ mine, onRules }) {
   </section>`;
 }
 
-/** Why this player's game doesn't hold the hard level cap (play.mjs `hardcap:<slot>` why), or null. */
-export function hardCapWhy(why) {
+/** Why a player's game doesn't hold the hard level cap (play.mjs `hardcap:<slot>` why), or null – `name`: another
+ *  player's game (the line names them), else this player's own. */
+export function hardCapWhy(why, name = null) {
   if (!why || why === 'reading' || why === 'stale' || why === 'stopped') return null;
   const which = {
     browser: t('cap.hardWhyBrowser', 'it runs in the browser player – the fast player holds it.'),
@@ -135,7 +140,8 @@ export function hardCapWhy(why) {
     version: t('cap.hardWhyVersion', 'souldew hasn’t proven yet that it holds in this version of the game.'),
     system: t('cap.hardWhySystem', 'only the English Ruby, Sapphire and Emerald can hold it so far.'),
   }[why] || t('cap.hardWhyRom', 'it’s a ROM hack or a copy souldew doesn’t know – a hack can give levels in ways souldew can’t hold back.');
-  return `${t('cap.hardOff', 'Hard cap not held in this game:')} ${which}`;
+  const head = name ? t('cap.hardOffName', 'Hard cap not held in {name}’s game:', { name }) : t('cap.hardOff', 'Hard cap not held in this game:');
+  return `${head} ${which}`;
 }
 
 /**

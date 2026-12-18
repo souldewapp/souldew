@@ -66,9 +66,15 @@ export function Choice({ value, options, onChange, label, disabled }) {
     disabled=${disabled} onClick=${() => !disabled && onChange(v)}>${l}</button>`)}</div>`;
 }
 
-function RuleCheck({ checked, onChange, label, hint, honour, disabled }) {
-  return html`<label class=${`check ${disabled ? 'locked' : ''}`}><input type="checkbox" checked=${!!checked} disabled=${disabled} onChange=${(e) => !disabled && onChange(e.target.checked)} />
-    <span>${label}${honour && html` <${Honour} />`}${hint && html`<span class="hint">${hint}</span>`}</span></label>`;
+function RuleCheck({ checked, onChange, label, hint, honour, disabled, locked = null, lockedNote = false }) {
+  // locked: why it is greyed out (hostOnlyText – another player's computer), on hover; lockedNote: said under it too
+  return html`<label class=${`check ${disabled ? 'locked' : ''}`} title=${disabled && locked ? locked : undefined}><input type="checkbox" checked=${!!checked} disabled=${disabled} onChange=${(e) => !disabled && onChange(e.target.checked)} />
+    <span>${label}${honour && html` <${Honour} />`}${hint && html`<span class="hint">${hint}</span>`}${disabled && locked && lockedNote && html`<span class="hint host-only">${locked}</span>`}</span></label>`;
+}
+
+/** Why a rule is greyed out on another player's computer: only the host changes it ("Only Lou can change this (host)."). */
+export function hostOnlyText(hostName) {
+  return hostName ? t('rules.hostOnlyName', 'Only {name} can change this (host).', { name: hostName }) : t('rules.hostOnly', 'Only the host can change this.');
 }
 
 /** A cheat group's name (shared/rules.mjs CHEAT_GROUPS) – the same words as the log's (lib/run.mjs cheatGroupMsg). */
@@ -220,7 +226,7 @@ export function TypeHelpRule({ value, onChange, locked, hostName, solo, note = t
     : t('rules.typeHelpHint', 'In battle: how your moves land, what hits you and each Pokémon’s weaknesses. Off hides it for every player.');
   return html`<label class=${`check ${locked ? 'locked' : ''}`}><input type="checkbox" checked=${value !== false} disabled=${locked} onChange=${(e) => !locked && onChange(e.target.checked)} />
     <span>${t('rules.typeHelp', 'Show type matchup help')}<span class="hint">${hint}</span>
-      ${locked && note && html`<span class="hint host-only">${hostName ? t('rules.hostOnlyName', 'Only {name} can change this (host).', { name: hostName }) : t('rules.hostOnly', 'Only the host can change this.')}</span>`}</span></label>`;
+      ${locked && note && html`<span class="hint host-only">${hostOnlyText(hostName)}</span>`}</span></label>`;
 }
 
 /**
@@ -332,16 +338,19 @@ const giftsHint = (n) => (n > 2
  * shown read-only (a player who isn't the host). The lives, the type matchup help and the automatic switches are
  * LivesRule, TypeHelpRule and SoulLinkAuto.
  */
-export function SoulLinkRules({ value: r, onChange, players: n = 2, variant = 'board', disabled = false }) {
+export function SoulLinkRules({ value: r, onChange, players: n = 2, variant = 'board', disabled = false, hostName = null }) {
   const set = (patch) => !disabled && onChange(patch);
-  const check = (key, label, hint) => html`<${RuleCheck} checked=${key === 'levelCaps' ? !!r[key] : r[key]} onChange=${(v) => set({ [key]: v })} label=${label} hint=${hint} disabled=${disabled} />`;
+  // (read-only: every switch says why on hover – the hard cap, which a partner may look for, under it as well)
+  const locked = disabled ? hostOnlyText(hostName) : null;
+  const check = (key, label, hint) => html`<${RuleCheck} checked=${key === 'levelCaps' ? !!r[key] : r[key]} onChange=${(v) => set({ [key]: v })} label=${label} hint=${hint} disabled=${disabled}
+    locked=${locked} lockedNote=${key === 'hardCap'} />`;
   const checks = [
     check('failKillsPair', n > 2 ? t('rules.failGroup', 'A missed encounter costs the whole group') : t('rules.fail', 'A missed encounter costs the whole pair'),
       variant === 'wizard' ? (n > 2 ? t('rules.failHintGroup', 'Fled or knocked out: the others’ Pokémon from that area may not be used either.') : t('rules.failHint', 'Fled or knocked out: your partner’s Pokémon from that area may not be used either.')) : null),
     check('shinyClause', t('rules.shiny', 'Shiny clause: shinies may always be caught and stay unlinked')),
     check('levelCaps', t('rules.caps', 'Check level caps'), variant === 'wizard' ? t('rules.capsHint', 'Warns when a Pokémon is above the next boss’s ace level.') : null),
     r.levelCaps && html`<div class="rule-sub">${check('hardCap', hardCapLabel(), hardCapHint())}</div>`,
-    html`<div class="stack-s"><${RuleCheck} checked=${r.cheats} onChange=${(v) => set(cheatsSwitch(r, v))} disabled=${disabled} label=${t('rules.cheatsAll', 'Allow cheats')} hint=${n > 2
+    html`<div class="stack-s"><${RuleCheck} checked=${r.cheats} onChange=${(v) => set(cheatsSwitch(r, v))} disabled=${disabled} locked=${locked} label=${t('rules.cheatsAll', 'Allow cheats')} hint=${n > 2
       ? t('rules.cheatsHintGroupAll', 'From the play screen’s cheats menu: items into the bag and money – pick which ones. Every use shows up in the log for all of you.')
       : t('rules.cheatsHintAll', 'From the play screen’s cheats menu: items into the bag and money – pick which ones. Every use shows up in the log for both of you.')} />
       <${CheatSetRule} value=${r} onChange=${set} disabled=${disabled} partners=${true} /></div>`,
