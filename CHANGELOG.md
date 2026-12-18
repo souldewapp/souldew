@@ -30,6 +30,11 @@
   more Poké Balls (or Potions), the cheats answered "Your bag wasn't found", the Poké Ball count stayed empty and gifts
   between partners couldn't reach your bag. Stacks up to 999 now work there, and cheats fill a stack up to 999 like the
   game itself.
+- **3DS: the battle panel leaves after a trainer battle:** in Omega Ruby/Alpha Sapphire and X/Y the game doesn't always
+  clear a trainer battle from its memory, so the battle helper could stay on screen after the battle and the cheats
+  refused with "Not during a battle". souldew now sees the battle is over as soon as the game hands the results back to
+  your team, and the panel no longer comes back after your next wild battle. The same safety net covers Sun/Moon and
+  Ultra Sun/Ultra Moon.
 
 ## 3.3.2
 

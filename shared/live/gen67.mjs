@@ -726,7 +726,8 @@ export function pcCatches(state, party) {
 // bytes (Gen 6) / 816 (Gen 7) from the battle's base address, in each { u32 exp, u16 species +4, u16 max HP +6,
 // u16 HP +8, u8 level +0x10, u8 battle slot +0x11 (0–5 the player's side, 12–17 the opponent's) }. Gen 6 has one base
 // per battle kind (wild / trainer) and clears it after the battle; Gen 7 uses one base for both and leaves the last
-// battle in memory, so two flags say whether a battle runs and whether it is a trainer's.
+// battle in memory, so two flags say whether a battle runs and whether it is a trainer's. (Gen 6 doesn't always clear
+// a trainer battle's base – a battle left there ends with the team the game writes back: battleOver.)
 const BATTLE_BLOCKS = 12;
 // Gen 6 keeps the battlers twice: the player's team and the opponents' (blocks 0…n-1), then the same again (n…2n-1) –
 // the battle's own copy, which changes ~4 s before the first one (the HP bar on screen follows the first). Read with
@@ -928,6 +929,53 @@ function trainerFoe(entry, foes, sig, state) {
 }
 
 /**
+ * Is the battle in memory one that is over (Discord, Omega Ruby: "the trainer GUI won't leave after a battle" – and the
+ * cheats refused "during a battle")? Gen 6 has no in-battle flag: a battle runs while its base holds both sides, and
+ * the game clears that memory after a wild battle (seen live) but not always after a trainer's. Gen 7 has a flag (not
+ * seen stuck – this is the same safety net). During a battle the game works on the battle's own copies: the team as
+ * the party keeps it doesn't change until the battle is over, when the game writes the results back (HP, level, EVs, a
+ * used item) – seconds after the battle's last change (the closing messages, the fade). So: the team changing while
+ * everything the battle shows of itself has stood still for a few reads – the same changed team in two reads in a row,
+ * the same Pokémon as before (a wrong read of another party isn't the end of a battle) – means the battle is over; it
+ * stays over until the battle's memory changes (a new battle writes it anew, and so does a running one at its next
+ * move). `state.g67End`: the battle watched, `state.g67Done`: the last few found over (per game).
+ */
+const BATTLE_STILL = 2; // reads the battle stood still before a change of the team can end it
+function battleOver(kind, mons, party, state) {
+  const f = `${kind}|${mons.map((m) => [m.block, m.slot, m.species, m.level, m.hp, m.maxHp, m.sent, m.pp, m.exp].join('/')).join()}`;
+  const team = Array.isArray(party) && party.length ? party.filter(Boolean) : null;
+  const p = team?.length ? team.map((m) => `${m.key}:${m.level}:${m.hp}:${m.maxHp}:${m.status}:${m.item}:${(m.moves || []).join('.')}:${(m.summary?.evs || []).join('.')}`).join() : null;
+  const keys = team ? team.map((m) => m.key) : null;
+  // (a battle found over stays over – the trainer battle left behind shows again after a wild battle's memory is cleared)
+  if (state.g67Done?.includes(f)) return true;
+  const w = state.g67End;
+  if (!w || w.f !== f) {
+    state.g67End = { f, p, keys, cand: null, still: 0 };
+    return false;
+  }
+  w.still++;
+  if (!p) return false;
+  // (the team as it was while the battle stood still a moment – a change right behind one of the battle's own isn't
+  // taken as its end)
+  if (!w.p || (p !== w.p && w.still < BATTLE_STILL && !w.cand)) {
+    Object.assign(w, { p, keys });
+    return false;
+  }
+  if (p === w.p) {
+    w.cand = null;
+    return false;
+  }
+  // (the same Pokémon – a catch may join them)
+  if (!w.keys.every((k) => keys.includes(k))) return false;
+  if (w.cand !== p) {
+    w.cand = p;
+    return false;
+  }
+  state.g67Done = [...(state.g67Done || []).slice(-3), f];
+  return true;
+}
+
+/**
  * The battle running now: { kind: 'wild' | 'trainer', enemy: { species, level, hp, maxHp }, active: { index, hp,
  * maxHp, guess? } | null } (the shape of shared/live/parse.mjs readLiveBattle) – or null outside battle. `party` maps
  * the player's battler to its party slot (species, level and max HP – the battle copy has no PID). `guess`: who is out
@@ -955,7 +1003,11 @@ export function readGen67Battle(entry, read, party = null, state = {}) {
   } else {
     for (const [k, base] of [['wild', b.wild], ['trainer', b.trainer]]) {
       if (!base) continue;
-      let m = battleMons(readBlocks(base), stride, entry.gen, blocks);
+      const raw = readBlocks(base);
+      // (the player's first battler is always the first block: with it cleared, whatever is left behind it is what
+      // remains of a battle that is over – not one running)
+      if (entry.gen === 6 && raw && raw.length >= 8 && !u16(raw, 4) && !u16(raw, 6)) continue;
+      let m = battleMons(raw, stride, entry.gen, blocks);
       if (entry.gen === 6) m = gen6Battlers(m);
       // a battle needs both sides
       if (m.some((x) => x.slot < 6) && m.some((x) => x.slot >= 12)) {
@@ -970,6 +1022,10 @@ export function readGen67Battle(entry, read, party = null, state = {}) {
   // (the opponents the same way: one per slot)
   const foes = mons.filter((x, i) => x.slot >= 12 && mons.findIndex((y) => y.slot === x.slot) === i);
   if (!kind || !mine.length || !foes.length) {
+    state.g67Out = state.g67Sent = state.g67Table = state.g67Foe = state.g67FoeSent = state.g67End = null;
+    return null;
+  }
+  if (battleOver(kind, mons, party, state)) {
     state.g67Out = state.g67Sent = state.g67Table = state.g67Foe = state.g67FoeSent = null;
     return null;
   }
