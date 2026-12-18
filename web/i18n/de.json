@@ -5938,5 +5938,21 @@
   "zone.live": "Wer spielt",
   "zone.pairs": "Verlinkte Paare",
   "zone.place": "Ort",
-  "zone.right": "Rechts"
+  "zone.right": "Rechts",
+  "play.failTitle": "Das Spiel konnte nicht gestartet werden",
+  "play.failMemory": "Die Spieldatei ist zu groß für den Speicher des Browser-Players auf diesem Computer.",
+  "play.failRom": "souldew konnte die Spieldatei nicht an den Browser-Player übergeben.",
+  "play.failEngineSaid": "Der Browser-Player hat beim Starten des Spiels aufgehört ({message}).",
+  "play.failEngine": "Der Browser-Player hat beim Starten des Spiels aufgehört.",
+  "play.failFastHint": "Der schnelle Player startet große Spiele und ROM-Hacks meist problemlos: Schalte Einstellungen › Spielen › „Schneller Player für DS, GBA und Game Boy“ ein und starte das Spiel dann neu.",
+  "err.saveImportTooBig": "Diese Datei ist {size} groß – viel zu groß für einen Spielstand: Ein Spielstand dieses Spiels hat höchstens {max}. Wahrscheinlich ist es die Spieldatei, ein Savestate (.ds1, .mln, .state …) oder ein Zip mit mehr darin. Wähle die .sav-Datei.",
+  "err.saveImportTooBig3ds": "Diese Datei ist {size} groß – viel zu groß für eine 3DS-Spielstand-Sicherung (höchstens {max}). Wähle den Ordner, den Checkpoint oder JKSM für dieses Spiel angelegt hat, oder ein Zip nur dieses Ordners.",
+  "err.saveImportTooBigGame": "Diese Datei ist {size} groß – das ist das Spiel selbst, nicht sein Spielstand. Ein Spielstand dieses Spiels hat höchstens {max}: Wähle stattdessen die Spielstand-Datei – sie endet meist auf .sav.",
+  "err.saveImportTooBigState": "Diese Datei ist {size} groß – das ist ein Savestate, nicht der Spielstand des Spiels. Ein Spielstand dieses Spiels hat höchstens {max}: Wähle die .sav-Datei, die der Emulator anlegt (speichere vorher im Spiel, damit sie aktuell ist).",
+  "err.saveImportTooBigArchive": "Diese Datei ist {size} groß – souldew kann darin nicht nach dem Spielstand suchen. Entpacke sie und wähle die .sav-Datei: Ein Spielstand dieses Spiels hat höchstens {max}.",
+  "app.brokenTitle": "Dateien von souldew fehlen",
+  "app.brokenText": "Ein Teil von souldew fehlt auf diesem Computer – wahrscheinlich wurde ein Update nicht fertig. Lade das Installationsprogramm noch einmal von souldew.app und führe es aus. Deine Runs und Spielstände sind sicher: Sie liegen in einem eigenen Ordner, und das Installationsprogramm lässt sie in Ruhe.",
+  "app.brokenMissing": "Fehlt: {file}",
+  "app.brokenDownload": "souldew.app öffnen",
+  "app.brokenClose": "Schließen"
 }

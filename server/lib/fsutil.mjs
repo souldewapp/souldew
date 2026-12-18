@@ -2,6 +2,7 @@
 import { writeFileSync, renameSync, rmSync, realpathSync, openSync, readSync, closeSync } from 'node:fs';
 import { rm as rmAsync } from 'node:fs/promises';
 import { extname, posix, win32 } from 'node:path';
+import { threadId } from 'node:worker_threads';
 
 /**
  * rename that rides out Windows' transient locks: an antivirus scanner or the search indexer briefly opening the
@@ -37,8 +38,19 @@ export function removeQuietly(path, { rm = rmAsync, label = 'cleanup' } = {}) {
  * Write a file atomically: temp file in the same directory, then rename over the target.
  * A crash or full disk mid-write leaves the previous version intact instead of a truncated file.
  */
+/**
+ * The temporary file a write goes to before it is renamed over `path`: one of its own for every write. Worker threads
+ * share the process id – with `<path>.<pid>.tmp` the ROM data worker (a hack's detail in the Library) and the player
+ * patching the same hack at the same moment wrote into one file, and the second rename failed (ENOENT) – the browser
+ * player said only "Network Error" (ticket #110).
+ */
+let tmpSeq = 0;
+export function tmpPathFor(path) {
+  return `${path}.${process.pid}-${threadId}-${++tmpSeq}.tmp`;
+}
+
 export function writeFileAtomic(path, data) {
-  const tmp = `${path}.${process.pid}.tmp`;
+  const tmp = tmpPathFor(path);
   try {
     writeFileSync(tmp, data);
     renameRetry(tmp, path);

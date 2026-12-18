@@ -12,6 +12,7 @@ import { serverErrorText } from '../lib/errors.mjs';
 import { diag } from '../lib/diag.mjs';
 import { canImportSave, markSaveImport, logSaveImport, runStateId } from '../lib/run.mjs';
 import { slotsOf } from '/shared/slots.mjs';
+import { saveUploadProblem } from '/shared/savefile.mjs';
 
 /** The file picker's types per system (a zip with one save in it works everywhere). */
 const ACCEPT = {
@@ -139,16 +140,20 @@ export function SaveImportDialog({ target, onClose, onDone }) {
     setAnyway(false);
     setBusy(true);
     try {
-      const body = kind === 'files' ? await folderPayload(list) : new Uint8Array(await f.arrayBuffer());
+      // far too big to be a save (the game itself, a save state, a zip with more in it – #114): said before it is sent
+      const tooBig = kind === 'files' ? null : saveUploadProblem({ size: f.size, name: f.name, system: target.system });
+      if (tooBig) throw Object.assign(new Error(serverErrorText(tooBig)), { code: tooBig.code, vars: tooBig.vars });
+      // (the file itself, not a copy in memory: a zip may hold the game next to its save – the server reads only the save)
+      const body = kind === 'files' ? await folderPayload(list) : f;
       const k = kind || (target.system === '3ds' ? (/\.zip$/i.test(f.name) ? 'zip' : 'main') : null);
       const name = kind === 'files' ? (f.webkitRelativePath || f.name).split('/')[0] : f.name;
       setFile({ name, body, kind: k });
-      const r = await postRaw(`/api/saves/import/check?${q}${k ? `&kind=${k}` : ''}`, body);
+      const r = await postRaw(`/api/saves/import/check?${q}${k ? `&kind=${k}` : ''}&name=${encodeURIComponent(name || '')}`, body);
       setCheck(r);
       diag('saveImport', { phase: 'check', system: target.system, size: r.size ?? null, from: r.from ?? null, verdict: r.check?.verdict ?? null, found: r.check?.found ?? null, notes: r.notes || [] });
     } catch (e) {
       setErr(e);
-      diag('saveImport', { phase: 'check', system: target.system, code: e.code ?? null, status: e.status ?? null, detail: e.vars?.detail ?? null });
+      diag('saveImport', { phase: 'check', system: target.system, code: e.code ?? null, status: e.status ?? null, detail: e.vars?.detail ?? null, what: e.vars?.what ?? null, size: e.vars?.bytes ?? null });
     }
     setBusy(false);
   };

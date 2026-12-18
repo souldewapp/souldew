@@ -16,6 +16,7 @@ import { detectJava, uprStatus, installUpr, runBridge, inspectRom, javaDiagnosti
 import { preparePatchedRom, KNOWN_PATCHES } from './lib/roms.mjs';
 import { ROM_EXTENSIONS, PATCH_EXTENSIONS, isCtrExt, matchCatalog, dsGeneration } from '../shared/romid.mjs';
 import { ALL_SLOTS, slotsOf, runMode } from '../shared/slots.mjs';
+import { saveUploadProblem, saveFileMax, saveTooBigError, SAVE_ZIP_MAX } from '../shared/savefile.mjs';
 import { scanLibrary, catalog, loadFile, importFiles, removeStaleParts, uploadTarget, resolveId, discoverRoms, approvedFolder, placeUploadedZip, unpackLibraryZip, MAX_CTR_BYTES, setRomHack, removeCtrUpdate } from './lib/library.mjs';
 import { freeBytes } from './lib/zip.mjs';
 import { saveCover, deleteCover, coverFile, customCovers, coverUrl, COVER_LIMIT } from './lib/covers.mjs';
@@ -65,7 +66,7 @@ import { COFFEE_CORNERS } from '../shared/coffee.mjs';
 import { LINKS } from '../shared/links.mjs';
 import { randomBytes } from 'node:crypto';
 import { syncTrophies } from './lib/trophies.mjs';
-import { checkImport, replaceSave, undoImport, lastImport, unzipSingleSave, readZipFiles, checkCtrImport, replaceCtrSave, undoCtrImport, ctrSaveArchives, ctrSaveExport } from './lib/saveimport.mjs';
+import { checkImport, replaceSave, undoImport, lastImport, unzipSingleSave, saveFromZipFile, asHttp as saveImportHttp, readZipFiles, checkCtrImport, replaceCtrSave, undoCtrImport, ctrSaveArchives, ctrSaveExport } from './lib/saveimport.mjs';
 import { listIntroSaves, introFor, introKeyFor, introKeyForLibrary, publicIntro, keepIntroSave, removeIntroSave, applyIntroSave, introState } from './lib/introsave.mjs';
 import * as liveRuns from './lib/liveruns.mjs';
 import { createAccounts } from './lib/accounts/index.mjs';
@@ -169,6 +170,51 @@ async function readRaw(req, limit = 512 * 1024 * 1024) {
 const UPLOAD_LIMIT = 600 * 1024 * 1024; // the biggest DS ROMs are 512 MB
 /** An imported save (a zip of a 3DS backup at most – a DS save is 1 MB, a 3DS game's `main` under 0.5 MB). */
 const IMPORT_LIMIT = 24 * 1024 * 1024;
+
+/**
+ * The file of a battery-save import (not a 3DS backup): its save's bytes and name. Never more read than a save can be
+ * (shared/savefile.mjs saveUploadProblem – a bigger file is answered with what it probably is: the game, a save
+ * state …, ticket #114). A .zip may hold the game next to its save: written to a temporary file, only the save is read.
+ */
+async function readSaveUpload(req, url, system, tmpDir) {
+  const name = String(url.searchParams.get('name') || '').slice(0, 200);
+  const announced = Number(req.headers['content-length']);
+  const problem = saveUploadProblem({ size: Number.isFinite(announced) ? announced : 0, name, system });
+  if (problem) throw saveImportHttp(problem);
+  if (/\.zip$/i.test(name)) {
+    mkdirSync(tmpDir, { recursive: true });
+    const file = join(tmpDir, `saveimport-${randomBytes(6).toString('hex')}.zip`);
+    try {
+      await streamToFile(req, file, SAVE_ZIP_MAX).catch((e) => {
+        throw e?.code === 'fileTooLarge' || e?.code === 'requestTooLarge' ? saveImportHttp(saveTooBigError(Math.max(announced || 0, SAVE_ZIP_MAX + 1), system, name)) : e;
+      });
+      return saveFromZipFile(file, { system });
+    } finally {
+      rmSync(file, { force: true });
+    }
+  }
+  let body;
+  try {
+    body = await readRaw(req, saveFileMax(system) || IMPORT_LIMIT);
+  } catch (e) {
+    // (no length announced: the read stops at the limit – the size is at least that)
+    throw e?.code === 'requestTooLarge' ? saveImportHttp(saveTooBigError(Math.max(announced || 0, (saveFileMax(system) || IMPORT_LIMIT) + 1), system, name)) : e;
+  }
+  return unzipSingleSave(body, tmpDir, { system });
+}
+
+/** A 3DS backup's upload (a zip, its `main`, or its files as JSON): too big for one → what the file probably is. */
+async function readCtrUpload(req, url) {
+  const name = String(url.searchParams.get('name') || '').slice(0, 200);
+  // (a picked folder comes as JSON with its files in base64 – its size says nothing about one file)
+  const problem = url.searchParams.get('kind') === 'files' ? null : saveUploadProblem({ size: Number(req.headers['content-length']) || 0, name, system: '3ds' });
+  if (problem) throw saveImportHttp(problem);
+  try {
+    return await readRaw(req, IMPORT_LIMIT);
+  } catch (e) {
+    throw e?.code === 'requestTooLarge' && url.searchParams.get('kind') !== 'files' ? saveImportHttp(saveTooBigError(IMPORT_LIMIT + 1, '3ds', name)) : e;
+  }
+}
 /** 3DS games (1–4 GB) and zips (which may hold one) may be as big as library.mjs lets a 3DS game be. */
 const uploadLimitFor = (name) => {
   const ext = extname(String(name)).slice(1).toLowerCase();
@@ -1809,13 +1855,12 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
   // JKSM backup – zipped, its files as JSON [{ path, data (base64) }], or the `main` file alone).
   route('POST', /^\/api\/saves\/import\/check$/, async (req, m, url) => {
     const t = importTarget(url);
-    const body = await readRaw(req, IMPORT_LIMIT);
     if (t.system === '3ds') {
-      const res = checkCtrImport(ctrFilesOf(body, url), { archive: t.archive(), gameId: t.gameId });
+      const res = checkCtrImport(ctrFilesOf(await readCtrUpload(req, url), url), { archive: t.archive(), gameId: t.gameId });
       return { system: '3ds', files: res.files.length, family: res.family, check: { verdict: res.verdict, found: res.family, want: res.want }, missing: res.missing.slice(0, 20),
         current: { exists: !!t.archive() }, running: t.running(), undo: publicUndo(lastImport(t.backupDir, t.key)) };
     }
-    const { bytes } = unzipSingleSave(body, join(CACHE_DIR, 'tmp'));
+    const { bytes } = await readSaveUpload(req, url, t.system, join(CACHE_DIR, 'tmp'));
     const res = checkImport(new Uint8Array(bytes), { system: t.system, gameId: t.gameId });
     let current = { exists: false };
     try {
@@ -1831,14 +1876,13 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     // a run's save is a big change: the page asks first, and says so here (a request without it changes nothing)
     if (t.runId && url.searchParams.get('confirm') !== '1') throw httpError(400, 'Importing a save into a run needs a confirmation', 'saveImportConfirm');
     refuseRunning(t);
-    const body = await readRaw(req, IMPORT_LIMIT);
     const name = String(url.searchParams.get('name') || '').slice(0, 120) || null;
     let result;
     if (t.system === '3ds') {
-      const res = checkCtrImport(ctrFilesOf(body, url), { archive: t.archive(), gameId: t.gameId });
+      const res = checkCtrImport(ctrFilesOf(await readCtrUpload(req, url), url), { archive: t.archive(), gameId: t.gameId });
       result = { ...replaceCtrSave({ archive: t.archive(), files: res.files, backupDir: t.backupDir, key: t.key }), check: { verdict: res.verdict, found: res.family, want: res.want } };
     } else {
-      const { bytes, name: inner } = unzipSingleSave(body, join(CACHE_DIR, 'tmp'));
+      const { bytes, name: inner } = await readSaveUpload(req, url, t.system, join(CACHE_DIR, 'tmp'));
       const res = checkImport(new Uint8Array(bytes), { system: t.system, gameId: t.gameId });
       result = { ...replaceSave({ path: t.path, bytes: res.bytes, backupDir: t.backupDir, key: t.key, name: inner || name }), size: res.size, notes: res.notes, check: res.check };
     }

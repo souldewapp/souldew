@@ -25,6 +25,20 @@
 - **DS: "Blow into the microphone":** a new key/controller button in Settings › Controls (`B` by default) for the places
   a game wants you to blow into the microphone, like Platinum's Underground traps. Hold it to blow. Works in the fast
   player, and in link sessions when everyone is on 3.3.3.
+- **Big ROM hacks start in the browser player** (#110): a ROM hack like Boundless Black 2 could end in a black screen
+  with a red "Network Error" – when souldew was still preparing the hack for the Library's details while you pressed
+  Play, both tried to save the patched game at once and the player's copy failed. Now that can't clash any more. And if
+  a game really can't be started, souldew says why in plain words (for example that the patch doesn't fit your copy of
+  the game) and, when it's turned off, points you to the fast player.
+- **Importing a save says what's wrong with a file** (#114): picking a file far too big for a save – the game itself,
+  a save state like `.ds1`, `.mln` or `.state`, or a zip with more in it – only answered "Request too large". souldew
+  now tells you right away how big the file is, how big a save of the game can be, what the file probably is and to
+  pick the `.sav` file instead. A zip of a game's folder (the game next to its save) works now too: souldew takes the
+  save out of it.
+- **Windows: an unfinished update says what to do** (#111): when an update didn't finish and part of souldew was
+  missing, souldew only showed a technical error ("Cannot find module …") and closed. Now it tells you plainly that
+  souldew's files are incomplete, that your runs and saves are safe, and to download the installer again from
+  souldew.app – with a button that opens the page.
 
 ## 3.3.2
 

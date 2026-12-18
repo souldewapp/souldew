@@ -5938,5 +5938,21 @@
   "zone.live": "Qui joue",
   "zone.pairs": "Paires liées",
   "zone.place": "Lieu",
-  "zone.right": "Droite"
+  "zone.right": "Droite",
+  "play.failTitle": "Le jeu n’a pas pu démarrer",
+  "play.failMemory": "Le fichier du jeu est trop gros pour la mémoire du lecteur navigateur sur cet ordinateur.",
+  "play.failRom": "souldew n’a pas pu transmettre le fichier du jeu au lecteur navigateur.",
+  "play.failEngineSaid": "Le lecteur navigateur s’est arrêté en lançant le jeu ({message}).",
+  "play.failEngine": "Le lecteur navigateur s’est arrêté en lançant le jeu.",
+  "play.failFastHint": "Le lecteur rapide lance en général sans souci les gros jeux et les ROM hacks : active Paramètres › Jouer › « Lecteur rapide pour DS, GBA et Game Boy », puis relance le jeu.",
+  "err.saveImportTooBig": "Ce fichier fait {size} – bien trop gros pour une sauvegarde : une sauvegarde de ce jeu fait au plus {max}. C’est sans doute le fichier du jeu, un état sauvegardé (.ds1, .mln, .state …) ou un zip qui contient plus. Choisis le fichier .sav.",
+  "err.saveImportTooBig3ds": "Ce fichier fait {size} – bien trop gros pour une copie de sauvegarde 3DS (au plus {max}). Choisis le dossier que Checkpoint ou JKSM a créé pour ce jeu, ou un zip de ce seul dossier.",
+  "err.saveImportTooBigGame": "Ce fichier fait {size} – c’est le jeu lui-même, pas sa sauvegarde. Une sauvegarde de ce jeu fait au plus {max} : choisis plutôt le fichier de sauvegarde – il finit en général par .sav.",
+  "err.saveImportTooBigState": "Ce fichier fait {size} – c’est un état sauvegardé, pas la sauvegarde du jeu. Une sauvegarde de ce jeu fait au plus {max} : choisis le fichier .sav que garde l’émulateur (sauvegarde d’abord dans le jeu, pour qu’il soit à jour).",
+  "err.saveImportTooBigArchive": "Ce fichier fait {size} – souldew ne peut pas y chercher la sauvegarde. Décompresse-le et choisis le fichier .sav : une sauvegarde de ce jeu fait au plus {max}.",
+  "app.brokenTitle": "Des fichiers de souldew manquent",
+  "app.brokenText": "Une partie de souldew manque sur cet ordinateur – une mise à jour ne s’est sans doute pas terminée. Télécharge à nouveau le programme d’installation sur souldew.app et lance-le. Tes runs et tes sauvegardes ne risquent rien : elles sont rangées dans leur propre dossier, et le programme d’installation n’y touche pas.",
+  "app.brokenMissing": "Manquant : {file}",
+  "app.brokenDownload": "Ouvrir souldew.app",
+  "app.brokenClose": "Fermer"
 }

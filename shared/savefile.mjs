@@ -96,6 +96,50 @@ const allSame = (u8, from, to = u8.length) => {
 export const sizeText = (n) => (n >= KB * KB ? `${n / (KB * KB)} MB` : n >= KB ? `${n / KB} KB` : `${n} B`);
 const sizesText = (system) => SAVE_SIZES[system].map(sizeText).join(', ');
 
+// ---- a file far too big to be a save (ticket #114: a White 2 "save" answered only "Request too large") -------------
+/** The biggest save a system's cartridges have (a 3DS backup: its files together, ctrImportFiles). */
+export const saveMax = (system) => (system === '3ds' ? 16 * KB * KB : SAVE_SIZES[system] ? Math.max(...SAVE_SIZES[system]) : null);
+/** The biggest file that can still be one: the save plus what emulators add (DeSmuME's footer, clock data). */
+export const saveFileMax = (system) => (system === '3ds' ? CTR_UPLOAD_MAX : SAVE_SIZES[system] ? saveMax(system) + 64 * KB : null);
+/** A 3DS backup as one file (a zip of it, or its `main`): what the server reads into memory (server/app.mjs). */
+export const CTR_UPLOAD_MAX = 24 * KB * KB;
+/** A zip with a save in it may hold the game too (a game folder zipped): only its save is read, so it may be this big. */
+export const SAVE_ZIP_MAX = 600 * KB * KB;
+const GAME_FILE = /\.(nds|dsi|srl|gba|agb|gb|gbc|sgb|cgb|3ds|cci|cia|cxi|cxa|app)$/i;
+// DeSmuME .ds0–.ds9/.dst, melonDS .ml1–.ml8/.mln, RetroArch .state/.state1…, mGBA .ss0–.ss9, VBA .sgm, …
+const STATE_FILE = /\.(ds[0-9t]|ml[0-9n]|state\d*|st[0-9]|ss[0-9]|sgm|sav-?state|savestate|mst)$/i;
+const ARCHIVE_FILE = /\.(zip|7z|rar|tar|gz|tgz)$/i;
+/** What a file too big for a save most likely is, from its name: 'game' | 'state' | 'archive' | 'other'. */
+export function bigFileKind(name) {
+  const n = String(name || '').trim();
+  return GAME_FILE.test(n) ? 'game' : STATE_FILE.test(n) ? 'state' : ARCHIVE_FILE.test(n) ? 'archive' : 'other';
+}
+/** A file size the way the player reads it: "512 MB", "24.5 MB", "1.2 MB", "300 KB". */
+export function roughSize(n) {
+  if (n >= KB * KB) {
+    const mb = n / (KB * KB);
+    return `${mb >= 100 ? Math.round(mb) : Math.round(mb * 10) / 10} MB`;
+  }
+  return n >= KB ? `${Math.round(n / KB)} KB` : `${n} B`;
+}
+/** The error for a file `size` bytes big named `name` that can't be a save of `system` (saveImportTooBig). */
+export function saveTooBigError(size, system, name) {
+  return saveFileError('saveImportTooBig', 'This file is too big to be a save', {
+    size: roughSize(size), bytes: size, max: sizeText(saveMax(system) || 0), what: bigFileKind(name), system,
+  });
+}
+/**
+ * Can a file this big (`size` bytes, its `name`) be what the import takes for `system` – checked before it is sent (the
+ * page) and before it is read (the server)? null, or the error that says what the file probably is instead. A zip may
+ * be big (the game next to its save): only the save is taken out of it (server/lib/saveimport.mjs saveFromZipFile).
+ */
+export function saveUploadProblem({ size, name, system }) {
+  if (!Number.isFinite(size) || size < 0 || !saveFileMax(system)) return null;
+  const zip = /\.zip$/i.test(String(name || ''));
+  const limit = system === '3ds' ? CTR_UPLOAD_MAX : zip ? SAVE_ZIP_MAX : saveFileMax(system);
+  return size > limit ? saveTooBigError(size, system, name) : null;
+}
+
 /**
  * Bring a file into the layout souldew keeps battery saves in (see the top). `system`: gb/gbc/gba/nds; `expected`: the
  * game's own save size when known (familySize) – a cart's blank padding past it goes. Throws (saveFileError) for a
