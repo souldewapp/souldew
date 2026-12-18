@@ -2717,6 +2717,7 @@
   "cap.grandTrial": "Gran prueba: {name}",
   "cap.atHeld": "En el límite – la EXP queda retenida hasta {boss}.",
   "cap.hardOff": "Límite estricto no aplicado en este juego:",
+  "cap.hardOffName": "Límite estricto no aplicado en el juego de {name}:",
   "cap.hardWhyBrowser": "se juega en el reproductor del navegador – lo aplica el reproductor rápido.",
   "cap.hardWhyEngine": "se juega en el motor de souldew (beta) – lo aplica el reproductor rápido.",
   "cap.hardWhyLink": "no mientras estáis conectados.",

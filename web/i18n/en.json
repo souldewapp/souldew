@@ -592,6 +592,7 @@
   "cap.gym": "Gym {n}",
   "cap.gymLeader": "{name} (gym {n})",
   "cap.hardOff": "Hard cap not held in this game:",
+  "cap.hardOffName": "Hard cap not held in {name}’s game:",
   "cap.hardWhyBrowser": "it runs in the browser player – the fast player holds it.",
   "cap.hardWhyEngine": "it runs in the souldew engine (beta) – the fast player holds it.",
   "cap.hardWhyLink": "not while linked.",

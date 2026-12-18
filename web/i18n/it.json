@@ -2717,6 +2717,7 @@
   "cap.grandTrial": "Gran prova: {name}",
   "cap.atHeld": "Al limite – l’Esp. resta bloccata fino alla sfida con {boss}.",
   "cap.hardOff": "Limite rigido non applicato in questo gioco:",
+  "cap.hardOffName": "Limite rigido non applicato nel gioco di {name}:",
   "cap.hardWhyBrowser": "gira nel lettore del browser – lo applica il lettore veloce.",
   "cap.hardWhyEngine": "gira nel motore souldew (beta) – lo applica il lettore veloce.",
   "cap.hardWhyLink": "non durante un collegamento.",

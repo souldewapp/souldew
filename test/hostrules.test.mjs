@@ -508,7 +508,7 @@ test('the board: the host changes the rules, everyone else sees them read-only w
   const board = src('web/views/board.mjs');
   assert.match(board, /const mine = canEditRules\(manifest\);/);
   assert.match(board, /<\$\{HostRulesNote\} host=\$\{hostName\} mine=\$\{mine\} players=\$\{n\} \/>/);
-  for (const part of ['<${SoulLinkRules} value=${r} onChange=${set} players=${n} disabled=${locked} />', 'value=${r} onChange=${set} disabled=${locked} unknown=',
+  for (const part of ['<${SoulLinkRules} value=${r} onChange=${set} players=${n} disabled=${locked} hostName=${hostName} />', 'value=${r} onChange=${set} disabled=${locked} unknown=',
     '<${SoulLinkAuto} value=${r} onChange=${set} players=${n} solo=${solo} disabled=${locked} />']) assert.ok(board.includes(part), part);
   // the play view's rules drawer is the same tab (a Play together's: its choices – views/playtogether.mjs)
   assert.match(src('web/views/play.mjs'), /RulesTab=\$\{isRun && isTogether\(manifest\) \? ChoicesTab : RulesTab\}/);
@@ -594,5 +594,71 @@ test('a run from before 2.8.2: its creator becomes the host, the rules stay as t
   } finally {
     globalThis.fetch = realFetch;
     server.close();
+  }
+});
+
+// ---- the hard level cap on a partner's computer --------------------------------------------------------------------
+
+test('another player’s computer: the greyed-out hard cap says only the host changes it – every locked switch on hover', () => {
+  const value = { ...H.soulLinkDefaults(), levelCaps: true, hardCap: true, cheats: true };
+  const label = (els, words) => els.find((el) => el.type === 'label' && text(el).includes(words));
+  const board = elements(UI.SoulLinkRules({ value, onChange: () => {}, players: 2, disabled: true, hostName: 'Lou' }));
+  const hard = label(board, 'Hard cap: no EXP at the cap');
+  assert.ok(hard, 'the hard cap switch is shown');
+  assert.ok(elements(hard.props.children).some((el) => el.type === 'input' && el.props.disabled), 'greyed out');
+  assert.match(text(hard), /Only Lou can change this \(host\)\./, 'said under the switch');
+  assert.equal(hard.props.title, 'Only Lou can change this (host).');
+  // the other switches say it on hover only (one note in the panel, the rules page's "Set by the host" on top)
+  const caps = label(board, 'Check level caps');
+  assert.equal(caps.props.title, 'Only Lou can change this (host).');
+  assert.doesNotMatch(text(caps), /Only Lou/);
+  assert.equal(label(board, 'Allow cheats').props.title, 'Only Lou can change this (host).');
+  // no name known yet: the host all the same
+  assert.match(text(label(elements(UI.SoulLinkRules({ value, onChange: () => {}, disabled: true })), 'Hard cap')), /Only the host can change this\./);
+  // the host's own board and the wizard: nothing of it
+  for (const own of [UI.SoulLinkRules({ value, onChange: () => {}, hostName: 'Lou' }), UI.SoulLinkRules({ value, onChange: () => {}, variant: 'wizard' })]) {
+    const els = elements(own);
+    assert.equal(label(els, 'Hard cap').props.title, undefined);
+    assert.doesNotMatch(text(els), /can change this/);
+  }
+  assert.equal(UI.hostOnlyText('Lou'), 'Only Lou can change this (host).');
+  // the board hands the host's name over
+  assert.ok(src('web/views/board.mjs').includes('<${SoulLinkRules} value=${r} onChange=${set} players=${n} disabled=${locked} hostName=${hostName} />'));
+});
+
+test('a partner’s game that can’t hold the host’s hard cap: everyone’s run strip says so, with the partner’s name and why', () => {
+  const m = { id: 'cafe0001', mode: 'soullink', players: PLAYERS, imported: true, host: 'p1' };
+  const d = mkDoc('a', m.id);
+  d.set('rules', { levelCaps: true, hardCap: true });
+  assert.deepEqual(R.hardCapMisses(d, m, 'p1'), [], 'nothing reported yet');
+  // what Robin's play view writes (web/views/play.mjs): the browser player can't hold it
+  d.set('hardcap:p2', { cap: null, why: 'browser' });
+  assert.deepEqual(R.hardCapMisses(d, m, 'p1'), [{ slot: 'p2', name: 'Robin', why: 'browser' }]);
+  // (Robin's own strip has its own line already – no second one with the name)
+  assert.deepEqual(R.hardCapMisses(d, m, 'p2'), []);
+  // held, or only for a moment (a state just loaded, a game that stopped): nothing
+  for (const v of [{ cap: 15, why: null }, { cap: 1, why: 'reading' }, { cap: null, why: 'stale' }, { cap: null, why: 'stopped' }, null]) {
+    d.set('hardcap:p2', v);
+    assert.deepEqual(R.hardCapMisses(d, m, 'p1'), [], JSON.stringify(v));
+  }
+  d.set('hardcap:p2', { cap: null, why: 'souldewEngine' });
+  assert.deepEqual(R.hardCapMisses(d, m, 'p1').map((x) => x.why), ['souldewEngine']);
+  // the rule off (or the level caps off): nothing to hold
+  d.set('rules', { levelCaps: true, hardCap: false });
+  assert.deepEqual(R.hardCapMisses(d, m, 'p1'), []);
+  d.set('rules', { levelCaps: false, hardCap: true });
+  assert.deepEqual(R.hardCapMisses(d, m, 'p1'), []);
+  // Play together and a solo run have no partner to hold
+  d.set('rules', { levelCaps: true, hardCap: true });
+  assert.deepEqual(R.hardCapMisses(d, { ...m, mode: 'together' }, 'p1'), []);
+  assert.deepEqual(R.hardCapMisses(d, { ...m, mode: 'nuzlocke', players: { p1: PLAYERS.p1 } }, 'p1'), []);
+  // the run strip shows each as the own line does, named – in every language
+  const strip = src('web/views/session-info.mjs');
+  assert.match(strip, /const hardOthers = hardCapMisses\(doc, manifest, me\)\.map\(\(x\) => hardCapWhy\(x\.why, x\.name\)\)\.filter\(Boolean\);/);
+  assert.match(strip, /\$\{hardOthers\.map\(\(line\) => html`<p class="tiny muted rs-hard" key=\$\{line\}>\$\{line\}<\/p>`\)\}/);
+  assert.match(strip, /name \? t\('cap\.hardOffName', 'Hard cap not held in \{name\}’s game:', \{ name \}\)/);
+  for (const lang of ['en', 'de', 'fr', 'es', 'it']) {
+    const strings = JSON.parse(src(`web/i18n/${lang}.json`));
+    assert.match(strings['cap.hardOffName'] || '', /\{name\}/, lang);
   }
 });

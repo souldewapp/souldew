@@ -2717,6 +2717,7 @@
   "cap.grandTrial": "Große Prüfung: {name}",
   "cap.atHeld": "Am Cap – EP werden bis {boss} zurückgehalten.",
   "cap.hardOff": "Harter Cap in diesem Spiel nicht aktiv:",
+  "cap.hardOffName": "Harter Cap im Spiel von {name} nicht aktiv:",
   "cap.hardWhyBrowser": "es läuft im Browser-Player – der schnelle Player hält ihn.",
   "cap.hardWhyEngine": "es läuft in der souldew-Engine (Beta) – der schnelle Player hält ihn.",
   "cap.hardWhyLink": "nicht während einer Verbindung.",

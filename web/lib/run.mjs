@@ -7,7 +7,7 @@ import { gen4data, speciesName, pokeapi, giftItemName, itemNameByKey, gameById a
 import { t, currentLang } from './i18n.mjs';
 import { ALL_SLOTS, slotsOf, runMode, isNuzlocke, isTogether, othersOf, runSection } from '/shared/slots.mjs';
 import { gameInfo, cleanGameInfo } from '/shared/playtogether.mjs';
-import { DEFAULT_RULES, RULE_PRESETS, NUZLOCKE_RULES, rulesWithDefaults, cheatGroups } from '/shared/rules.mjs';
+import { DEFAULT_RULES, RULE_PRESETS, NUZLOCKE_RULES, rulesWithDefaults, cheatGroups, hardCapOn } from '/shared/rules.mjs';
 import { CHEATS, cheatAllowed } from '/shared/live/cheats.mjs';
 import { placeName } from '/shared/live/location.mjs';
 import { moneyText } from '/shared/linkbattle.mjs';
@@ -1248,6 +1248,23 @@ export function levelCap(doc, manifest, slot) {
   if (!r.cap || isTogether(manifest)) return r;
   const tight = tightCap(r.cap, rules(doc, manifest));
   return tight !== r.cap ? { ...r, cap: tight, tight: true, base: r.cap } : r;
+}
+
+/** Reasons the hard cap isn't held that pass by themselves (a state just loaded, a game that stopped – play.mjs). */
+const HARDCAP_PASSING = ['reading', 'stale', 'stopped'];
+
+/**
+ * The other players whose game doesn't hold the run's hard level cap (shared/rules.mjs hardCapOn) – the host's rule,
+ * but a partner's game that can't follow it (the browser player, the souldew engine, a copy souldew hasn't proven it
+ * on …) as that player's app reported it (web/views/play.mjs `hardcap:<slot>`): [{ slot, name, why }]. Before, only
+ * that player saw why – the host's rule just didn't hold there. Passing reasons (HARDCAP_PASSING) aren't listed.
+ */
+export function hardCapMisses(doc, manifest, me) {
+  if (!doc || !manifest || isTogether(manifest) || isNuzlocke(manifest) || !hardCapOn(rules(doc, manifest))) return [];
+  const names = players(doc, manifest);
+  return othersOf(me, manifest)
+    .map((s) => ({ slot: s, name: names[s]?.name || s.toUpperCase(), why: doc.get(`hardcap:${s}`, null)?.why || null }))
+    .filter((x) => typeof x.why === 'string' && !HARDCAP_PASSING.includes(x.why));
 }
 
 function baseLevelCap(doc, manifest, slot) {

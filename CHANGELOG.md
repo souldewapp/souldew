@@ -35,6 +35,12 @@
   refused with "Not during a battle". souldew now sees the battle is over as soon as the game hands the results back to
   your team, and the panel no longer comes back after your next wild battle. The same safety net covers Sun/Moon and
   Ultra Sun/Ultra Moon.
+- **Hard level cap: everyone sees when a partner's game can't hold it.** The host's hard cap holds in each player's
+  game in the fast player – and when a partner's game can't hold it (it runs in the browser player or the souldew
+  engine, or it's a version souldew hasn't tested the hard cap on), only that partner saw why. Now the run strip of
+  every player says so too, with the partner's name and the reason. On a partner's computer the greyed-out hard cap
+  switch now says who can change it ("Only Lou can change this (host).") – the switches around it say so when you point at
+  them.
 
 ## 3.3.2
 
