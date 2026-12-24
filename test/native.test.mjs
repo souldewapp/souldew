@@ -67,6 +67,7 @@ test('the host\'s arguments: the core, the RAM the live reader needs, souldew\'s
   assert.deepEqual(pairs.filter(([k]) => k === '--ram').map(([, v]) => v), ['0x2000000:0x400000']);
   const opts = Object.fromEntries(pairs.filter(([k]) => k === '--option').map(([, v]) => v.split('=')));
   assert.equal(opts.melonds_jit_enable, 'enabled');
+  assert.equal(opts.melonds_jit_literal_optimisations, 'disabled'); // melonDS#2816: Boundless Black 2 crashed in battle (#125)
   assert.equal(opts.melonds_network_mode, 'disabled'); // never online through the core
   assert.equal(opts.melonds_console_mode, 'ds');
   // the DS clock follows the computer's all the time – not only at boot: a state ("where you left off") carries the

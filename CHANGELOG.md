@@ -59,6 +59,9 @@
   souldew had frozen. souldew now notices it, tells you what helps (load a save state from before it, or restart the
   game) and records it in "Save diagnostics". It also no longer saves that frozen moment as "where you left off", so
   opening the game again doesn't bring you back to the crash.
+- **Boundless Black 2 no longer crashes in battle** (#125, ticket #112): the crash itself came from a bug in the DS
+  emulator's speed-up (melonDS#2816), which now stays switched off – in the fast player and in the souldew engine.
+  Thanks to PicPoketer for tracking it down to the exact instruction.
 
 ## 3.3.2
 

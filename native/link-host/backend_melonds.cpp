@@ -379,8 +379,9 @@ bool buildSeat(int i, const struct link_seat_config &cfg, bool state, const MacA
   args.Firmware = makeFirmware(i, mac);
   s.firmwareMac = mac;
   // the JIT only alone: its timing differs from the interpreter's, and every peer of a link session must compute the
-  // same (melonDS DS's settings: no fast memory)
-  if (solo) args.JIT = JITArgs{32, true, true, false};
+  // same (melonDS DS's settings: no fast memory; no literal optimisations – melonDS#2816 bakes a rotated pointer and
+  // crashes Boundless Black 2 in battle, GitHub #125)
+  if (solo) args.JIT = JITArgs{32, false, true, false};
   else args.JIT = std::nullopt;
   s.nds = std::make_unique<LinkNDS>(std::move(args), &s);
   if (solo) { // (the fast player's software renderer: the 3D picture on a thread of its own)

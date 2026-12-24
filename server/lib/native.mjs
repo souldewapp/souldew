@@ -68,6 +68,9 @@ export const NATIVE_CORES = {
       melonds_sysfile_mode: 'builtin',
       melonds_boot_mode: 'direct',
       melonds_jit_enable: 'enabled',
+      // melonDS bug (melonDS-emu/melonDS#2816, GitHub #125): with literal optimisations a Thumb PC-relative load can bake a
+      // 16-bit-rotated pointer – Boundless Black 2 then crashes in battle ("ARM9: prefetch abort"). Off costs next to nothing.
+      melonds_jit_literal_optimisations: 'disabled',
       melonds_render_mode: 'software',
       melonds_threaded_renderer: 'enabled', // the 3D picture is drawn on its own core
       melonds_touch_mode: 'touch', // a click is a tap at that spot
