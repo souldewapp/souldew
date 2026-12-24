@@ -1,0 +1,57 @@
+/* ============================================================================================================
+   The free Christmas theme (dark) – in Settings › General › Appearance › Theme for everyone during the festive season
+   (web/lib/festive.mjs). Made with the souldew+ colour-skin template (design/plus/themes/colour-skins.mjs: the same
+   rules, its contrast fitting – every text pair ≥ 4.5:1, also in the colour-blind schemes), so it keeps the skin
+   contract: colour only – no box, text, case, font or icon changes (test/skin-proof.test.mjs proves it with the pack's).
+   A pine room by candlelight: deep fir green fading to a cranberry glow at the foot of the window, warm cream type,
+   candle gold for the accent, a cranberry Play button.
+   Activation: <html data-skin="christmas"> (web/lib/cosmetics/skins.mjs). Inert until then, so it is simply linked.
+   ============================================================================================================ */
+html[data-skin='christmas'] {
+  --bg-top: #17291f; --bg-mid: #112019; --bg-bottom: #1d1216;
+  --shell: #111c17; --shell-2: #17251e; --shell-3: #1e2e26; --shell-4: #27382f; --edge: #304238; --edge-hi: #43574b;
+  --ink: #f4ecdc; --ink-2: #c2b9a6; --ink-3: #b3aa97;
+  --lcd-0: #0b120e; --lcd-1: #132019; --lcd-2: #24392c; --lcd-3: #8fb08a; --lcd-4: #c9dbb5; --lcd-5: #eef3de;
+  --tri: #86d1a4; --cir: #f07a7c; --warn: #e9c35f; --crs: #94b6e0; --sqr: #e3a3c2; --p1: var(--crs); --p2: var(--sqr); --p3: #c6d17f; --p4: #b5a2e8; --led: #ff5b5b;
+  --ok-ink: #bfe8cf; --bad-ink: #ffb7b4; --warn-ink: #f5da95; --focus: #e2b866;
+  --sk-accent: #e2b866; --sk-well: #0c1511; --sk-line: #08100c; --sk-go: #a3283c; --sk-go-ink: #fff2ee;
+  --r-common: var(--ink-2);
+  color-scheme: dark;
+}
+:where(html[data-skin='christmas']) {
+  /* the rail, the Play button and the board head carry the skin's identity */
+  & .rail { background: linear-gradient(180deg, #15261e, #0e1813); border-right-color: #08100c; }
+  /* the light the skin is set in: one soft glow over the app's own background gradient */
+  & .frame { background: radial-gradient(70% 42% at 50% -10%, #d9a24a1f, transparent 64%), radial-gradient(120% 55% at 50% 118%, #7a1a2a52, transparent 62%), linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 45%, var(--bg-bottom) 100%); }
+  & .btn.go { background: var(--sk-go); color: var(--sk-go-ink); }
+  & .btn.go:hover { background: color-mix(in srgb, var(--sk-go) 88%, #fff); }
+  & .board-head, & .board-head.solo { background: linear-gradient(90deg, color-mix(in srgb, var(--p1) 14%, var(--shell-2)) 0%, var(--shell-2) 34%, var(--shell-2) 66%, color-mix(in srgb, var(--p2) 12%, var(--shell-2)) 100%); }
+  /* wells and hairlines in the skin's own hue instead of classic's neutral near-black */
+  & input[type='text'], & input[type='number'], & input[type='search'], & input[type='url'], & select, & textarea { border-color: var(--sk-line); }
+  & input::placeholder, & textarea::placeholder { color: var(--ink-3); opacity: 1; }
+  & .panel, & .pp, & .toast, & .trophy-card, & .ach-card, & .cat-chip, & .trophy-nav button, & .loc-plate, & .hero { border-color: var(--sk-line); }
+  & .route, & table.data td, & table.data th, & .tc-stat { border-top-color: var(--sk-line); }
+  & .tc-stat { border-left-color: var(--sk-line); }
+  /* a dead route: the sprite stays grey and faded, the names stay readable (classic fades the text below 4.5:1) */
+  & .route.dead .mon { opacity: 1; }
+  & .route.dead .mon img { opacity: .45; filter: grayscale(1); }
+  & .route.dead .mon b { color: var(--ink-2); }
+  & .route.dead .mon .faint, & .route.dead .mon .type { color: var(--ink-3); }
+  & .route.dead .mon .type::before { filter: grayscale(1); opacity: .6; }
+
+  & .seg, & .session-bar, & .power { background: var(--sk-well); }
+  & .chip, & .sys, & .states-btn .slot-no { background: var(--sk-well); }
+  & input[type='text'], & input[type='number'], & input[type='search'], & input[type='url'], & select, & textarea { background: var(--sk-well); }
+  & .btn, & .kbd { border-color: var(--sk-line); }
+  & .btn:not(.go, .primary, .ghost, .danger, .nuz):hover { background: color-mix(in srgb, var(--shell-4) 82%, var(--ink)); }
+  & .tabs button.on { box-shadow: var(--press), 0 6px 14px #0006, inset 0 -2px 0 color-mix(in srgb, var(--sk-accent) 70%, transparent); }
+}
+/* colour schemes on top of Christmas: the scheme's own signal pair (red-green safe: blue ↔ orange, blue-yellow safe:
+   teal ↔ magenta-red), re-tuned to Christmas's ground so it still reads at ≥ 4.5:1; high contrast widens ink and edges */
+html[data-skin='christmas'][data-theme='deutan'] { --tri: #4fb0ee; --cir: #f08a3a; --warn: #f2dc5a; --led: #f08a3a; --p3: #e6dcb4; --p4: #c2a8ff; --ok-ink: #acdcfa; --bad-ink: #ffc496; --warn-ink: #f6e78c; --focus: #f2dc5a; }
+html[data-skin='christmas'][data-theme='tritan'] { --tri: #36cfa0; --cir: #ff5f86; --warn: #ffa264; --led: #ff5f86; --p3: #c5d98a; --p4: #7fc6f0; --ok-ink: #a2f2d8; --bad-ink: #ffb8c8; --warn-ink: #ffbe93; --focus: #ffa264; }
+html[data-skin='christmas'][data-theme='contrast'] { --ink: #fbf7f1; --ink-2: #dad5ca; --ink-3: #cac4b6; --edge: #7b8981; --edge-hi: #aab3ae; --sk-line: #728178; }
+
+/* the festive season's snow (web/views/snow.mjs): over the pages, under the game's corner window (40), the sidebar
+   when it slides in (58+), toasts and dialogs; never takes a click */
+.snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 35; pointer-events: none; }

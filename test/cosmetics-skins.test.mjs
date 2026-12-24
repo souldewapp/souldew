@@ -89,7 +89,7 @@ test('the membership ends: back to classic, the choice is remembered for when it
 test('listSkins: the catalog with groups, the souldew+ flag, owned / available', () => {
   packWith(true, ['moss']);
   const list = K.listSkins();
-  assert.equal(list.length, 17, 'classic and the 16 colour skins – no editions');
+  assert.equal(list.filter((s) => !s.builtin).length, 17, 'classic and the 16 colour skins – no editions (+ the free seasonal theme in its season: test/festive.test.mjs)');
   assert.deepEqual([...new Set(list.map((s) => s.group))].sort(), ['dark', 'light']);
   const classic = list.find((s) => s.id === 'classic');
   assert.deepEqual([classic.plus, classic.owned], [false, true]);

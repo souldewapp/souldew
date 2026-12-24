@@ -5957,5 +5957,9 @@
   "app.brokenText": "Une partie de souldew manque sur cet ordinateur – une mise à jour ne s’est sans doute pas terminée. Télécharge à nouveau le programme d’installation sur souldew.app et lance-le. Tes runs et tes sauvegardes ne risquent rien : elles sont rangées dans leur propre dossier, et le programme d’installation n’y touche pas.",
   "app.brokenMissing": "Manquant : {file}",
   "app.brokenDownload": "Ouvrir souldew.app",
-  "app.brokenClose": "Fermer"
+  "app.brokenClose": "Fermer",
+  "set.snow": "Neige de Noël",
+  "set.snowHint": "La neige tombe doucement sur souldew jusqu’au 6 janvier – jamais pendant une partie. Le thème Noël est dans la liste ci-dessus.",
+  "skin.christmas": "Noël",
+  "plus.hint.christmas": "Sapin, canneberge et lueur de bougie"
 }

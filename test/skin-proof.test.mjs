@@ -62,7 +62,8 @@ test('skins never change a box or a text on the real app views', { skip, timeout
     assert.equal(b.status, 0, b.stderr);
   }
   const data = mkdtempSync(join(tmpdir(), 'souldew-proof-data-'));
-  writeFileSync(join(data, 'config.json'), JSON.stringify({ onboarded: true, lang: 'en', playerName: 'Proof', bootAnimation: false, nagOff: true, usageAsk: { answer: 'no' } }));
+  // (no festive snow: flakes would land under the texts whose contrast is measured)
+  writeFileSync(join(data, 'config.json'), JSON.stringify({ onboarded: true, lang: 'en', playerName: 'Proof', bootAnimation: false, nagOff: true, usageAsk: { answer: 'no' }, snow: false }));
   const out = join(data, 'proof.json');
   const electron = (await import('electron')).default;
   const r = spawnSync(electron, [join(ROOT, 'test', 'fixtures', 'skin-proof-runner.mjs'), out], {
@@ -76,6 +77,7 @@ test('skins never change a box or a text on the real app views', { skip, timeout
   assert.equal(res.error, undefined, res.error);
   assert.equal(res.skins, 16, `${res.skins} skins in the pack – the colour skins, no editions`);
   assert.equal(res.previewSkins, res.skins, 'the preview pack carries every skin');
+  assert.equal(res.builtinSkins, 1, 'the free Christmas theme (web/festive.css) is proved too');
   // colour skins are colour only: no fonts travel with the preview (or the full pack)
   assert.deepEqual(res.previewFonts, [], `preview fonts: ${res.previewFonts}`);
   // 12 views signed out (with the souldew+ page), Friends + profile + library + souldew+ + Thank you signed in, a
@@ -89,7 +91,7 @@ test('skins never change a box or a text on the real app views', { skip, timeout
   assert.ok(res.contrast.checked > 1000, `${res.contrast.checked} texts checked`);
   assert.deepEqual(res.contrast.fails, [], `${res.contrast.fails.length} texts below 4.5:1 (3:1 large): ${JSON.stringify(res.contrast.fails.slice(0, 8))}`);
   // the profile header (design A): the banner is overlapped by the avatar only, at every width and in every skin
-  assert.equal(res.banner.length, 3 * (res.skins + 1));
+  assert.equal(res.banner.length, 3 * (res.skins + res.builtinSkins + 1));
   for (const b of res.banner) {
     assert.equal(b.error, undefined, `${b.width} ${b.skin}: ${b.error}`);
     assert.deepEqual(b.hits, [], `${b.width} px, ${b.skin}: over the banner – ${b.hits.join(', ')}`);

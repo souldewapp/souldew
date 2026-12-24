@@ -12,7 +12,7 @@ Import from `index.mjs` (plain functions) and `components.mjs` (Preact). Treat t
 |---|---|
 | `applySkin(id \| null)` | Commits the player's skin. `null` or `'classic'` is the look the app ships with. Returns `false` while the skin isn't owned yet: the wish is remembered and applied once the pack is loaded and owns it. Persisting the choice is the caller's job (`save({ skin })`, config key `skin`). |
 | `previewSkin(id)` / `endPreview()` | Tries a skin on the whole app without saving it, then puts the committed one back. Settings calls `endPreview()` when it unmounts. `previewSkin` returns `false` when that skin's stylesheet isn't in memory. |
-| `listSkins()` | `[{ id, name, hint, group: 'dark' \| 'light', plus, sw, owned, available }]` – classic and the colour skins (souldew+ themes are colour only; an id the catalog doesn't have, e.g. a 2.x edition still in someone's config, is classic). |
+| `listSkins(now?)` | `[{ id, name, hint, group: 'dark' \| 'light', plus, builtin, sw, owned, available }]` – classic and the colour skins (souldew+ themes are colour only; an id the catalog doesn't have, e.g. a 2.x edition still in someone's config, is classic). `builtin`: a free theme that ships with the app (`content/skins-free.mjs`, its CSS linked by `index.html` – Christmas, `web/festive.css`); a seasonal one is listed only in its season (`web/lib/festive.mjs`) or while worn. |
 | `skinState()` / `onSkinChange(fn)` | `{ committed, pending, previewing, visible }`. |
 
 ### Banners, nameplates, frames

@@ -5957,5 +5957,9 @@
   "app.brokenText": "Ein Teil von souldew fehlt auf diesem Computer – wahrscheinlich wurde ein Update nicht fertig. Lade das Installationsprogramm noch einmal von souldew.app und führe es aus. Deine Runs und Spielstände sind sicher: Sie liegen in einem eigenen Ordner, und das Installationsprogramm lässt sie in Ruhe.",
   "app.brokenMissing": "Fehlt: {file}",
   "app.brokenDownload": "souldew.app öffnen",
-  "app.brokenClose": "Schließen"
+  "app.brokenClose": "Schließen",
+  "set.snow": "Weihnachtsschnee",
+  "set.snowHint": "Bis zum 6. Januar rieselt leise Schnee über souldew – nie, während ein Spiel läuft. Das Weihnachts-Theme findest du oben in der Liste.",
+  "skin.christmas": "Weihnachten",
+  "plus.hint.christmas": "Tanne, Cranberry und Kerzenschein"
 }
