@@ -147,12 +147,19 @@ export function RestartModal({ r, rules, onClose }) {
 /**
  * The partner restarted the run: offer to join the new one. offer = the old doc's `run:restart` entry
  * ({ id, name, by, pack }). Joining imports the pack and opens the usual join page (own ROM, slot preselected).
+ * The app shell keeps this mounted for good: each offer gets a dialog of its own (key), so nothing of an earlier one
+ * carries over – a join that went through left "busy" behind, and the next attempt's offer in the same session opened
+ * with both buttons dead (#124).
  */
 export function RestartOffer({ offer, onClose }) {
+  if (!offer) return null;
+  return html`<${OfferDialog} key=${offer.id || ''} offer=${offer} onClose=${onClose} />`;
+}
+
+function OfferDialog({ offer, onClose }) {
   const { navigate, setRunId, setMe, reloadStatus, doc, manifest, closeSession, me, route } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  if (!offer) return null;
   const name = offer.byName || (manifest?.players?.[offer.by]?.name) || (doc?.get(`player:${offer.by}`)?.name) || t('common.partner', 'Partner');
   // The running game belongs to the old run – close it first (asks when progress isn't saved in-game).
   const join = () => closeSession(doJoin);
@@ -224,9 +231,16 @@ function modeOverText(status, solo, me, who) {
  * mistake) playing on.
  */
 export function RunOverNotice({ status, onClose }) {
+  if (!status) return null;
+  // (one notice per ending, like the restart offer: a "New attempt …" left open when the partner's offer took over
+  // must not skip the next run's notice – #124)
+  return html`<${OverDialog} key=${`${status.at}:${status.by}`} status=${status} onClose=${onClose} />`;
+}
+
+function OverDialog({ status, onClose }) {
   const { doc, manifest, me, navigate, runData } = useApp();
   const [restart, setRestart] = useState(false);
-  if (!status || !doc || !manifest) return null;
+  if (!doc || !manifest) return null;
   if (restart) return html`<${RestartModal} r=${manifest} rules=${doc.get('rules')} onClose=${() => { setRestart(false); onClose(); }} />`;
   const names = getPlayers(doc, manifest);
   const c = counts(doc, manifest);

@@ -6,6 +6,7 @@
 // --out. Never commit ROMs, saves or screenshots.
 //   node scripts/restart-e2e.mjs --rom <game> --data <scratch dir> --out <dir> [--port-base 7481] [--no-play] [--browser]
 //        [--b-restart]  (B also presses "New attempt …" in its notice before A's offer arrives)
+//        [--again]  (then the next attempt in the same app session: the new run fails, A starts another one, B joins – #124)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, copyFileSync, constants as fsConstants } from 'node:fs';
 import { join, basename, resolve, dirname } from 'node:path';
@@ -175,6 +176,31 @@ async function main() {
     result.checks.gameClosed = !result.afterJoin.at(-1).session;
     result.checks.bReacts = result.reactsB.reacted;
     await shot('05-final');
+    if (flag('again')) {
+      // the next attempt in the same app session (#124 – "Join “… #8”" did nothing): the new run fails too, A starts
+      // another one, B gets that offer – its buttons must work, and Join must open that run's join page
+      const room2 = await ev(0, 'window.__slLink?.sync?.room || null');
+      await until('B linked to A in the new run', () => ev(1, `window.__slLink?.sync?.room === ${JSON.stringify(room2)} && window.__slLink.sync.linkDirect("p1")`), 180000);
+      await ev(0, `(() => { const d = window.__slLink.sync.doc; d.set('run:status', { state: 'failed', at: Date.now(), by: 'p1', auto: true, note: null, reason: 'wipe' }); return true; })()`);
+      await until('notice on A (again)', async () => (await state(0)).dialogs.some((d) => /failed/i.test(d.title || '')), 30000);
+      await click(0, 'New attempt');
+      await sleep(600);
+      await click(0, 'Start new attempt');
+      log('A building again');
+      await until('A switched to the next run', async () => !(await state(0)).dialogs.some((d) => /attempt/i.test(d.title || '')), 180000);
+      await until('offer on B (again)', async () => (await state(1)).dialogs.some((d) => /started a new attempt/i.test(d.title || '')), 60000);
+      result.offer2 = await state(1);
+      await shot('06-offer-again');
+      const offer2 = result.offer2.dialogs.find((d) => /started a new attempt/i.test(d.title || ''));
+      result.checks.offerAgainEnabled = !offer2.buttons.some((b) => b.endsWith('[disabled]'));
+      result.checks.joinAgainClicked = await click(1, 'Join');
+      await until('B on the next run\'s join page', async () => {
+        const s = await state(1);
+        return s.hash === '#/soullink?join=' && s.dialogs.length === 0;
+      }, 15000).then(() => true, () => false).then((ok) => { result.checks.joinedAgain = ok; });
+      result.finalAgain = await state(1);
+      await shot('07-joined-again');
+    }
     log('done', JSON.stringify(result.checks));
     finish(Object.values(result.checks).every(Boolean) ? 0 : 1);
   } catch (e) {
