@@ -62,6 +62,10 @@
 - **Boundless Black 2 no longer crashes in battle** (#125, ticket #112): the crash itself came from a bug in the DS
   emulator's speed-up (melonDS#2816), which now stays switched off – in the fast player and in the souldew engine.
   Thanks to PicPoketer for tracking it down to the exact instruction.
+- **Joining your partner's next attempt works every time** (#124): once you had joined a new attempt through
+  “{name} started a new attempt”, the same window for the attempt after that opened with greyed-out buttons – “Join”
+  and “Later” did nothing until souldew was restarted. Every new attempt now gets a fresh window. Likewise, the “Run
+  failed” notice of the next run no longer skips straight to “New attempt” when you had opened that from the last one.
 
 ## 3.3.2
 
