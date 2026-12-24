@@ -1,5 +1,5 @@
 // Settings › General: language, name, the interface size, start-up animations, app sounds, the welcome tour, the colour
-// scheme and the souldew+ theme.
+// scheme, the theme and – in the festive season – the snow.
 import { html, useState, useEffect } from '/vendor/htm-preact.mjs';
 import { t, LANGS, setLang, currentLang } from '../../lib/i18n.mjs';
 import { applyTheme } from '../../lib/theme.mjs';
@@ -12,6 +12,7 @@ import { useUiScale, setUiScale, uiScaleNative, uiScaleKeys } from '../../lib/ui
 import { resolveHotkeys, HOTKEY_IDS } from '../../lib/controls.mjs';
 import { IS_MAC } from '../../lib/platform.mjs';
 import { hotkeyLabel } from '../guide.mjs';
+import { inSeason } from '../../lib/festive.mjs';
 
 const THEMES = () => [
   ['classic', t('theme.classic', 'Classic'), t('theme.classicHint', 'Dark, the original colours')],
@@ -66,6 +67,7 @@ function UiScaleSetting({ cfg }) {
   </div>`;
 }
 
+/** (The snow: the festive season only – lib/festive.mjs –, on unless switched off; afterwards the setting isn't here.) */
 export function GeneralSection({ cfg, save }) {
   return html`
     <${Group} title=${t('set.basics', 'Basics')}>
@@ -87,5 +89,7 @@ export function GeneralSection({ cfg, save }) {
     <${Group} title=${t('set.appearance', 'Appearance')} note=${t('set.themeText', 'Colour scheme of the whole app. The colour-blind schemes replace the green/red signals (alive, dead, warnings) with colours that stay apart with that colour vision.')}>
       <${Item} id="theme"><${ThemePicker} value=${cfg.theme} onPick=${(id) => save({ theme: id })} /><//>
       <${Item} id="skin"><${SkinSetting} cfg=${cfg} save=${save} /><//>
+      <${Item} id="snow" when=${inSeason()}><${Check} checked=${cfg.snow !== false} onChange=${(v) => save({ snow: v })}
+        label=${t('set.snow', 'Christmas snow')} hint=${t('set.snowHint', 'Snow falls gently over souldew until 6 January – never while a game is running. The Christmas theme is in the list above.')} /><//>
     <//>`;
 }

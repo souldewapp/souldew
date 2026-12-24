@@ -2,8 +2,14 @@
 // content that ships with the app, and the subscribers that re-render when it changes.
 import FREE_BANNERS from './content/banners-free.mjs';
 import EARNED_BANNERS from './content/banners-earned.mjs';
-import CATALOG from './content/catalog.mjs';
+import PACK_CATALOG from './content/catalog.mjs';
+import FREE_SKINS from './content/skins-free.mjs';
 import { EARNED_COLLECTION } from './strings.mjs';
+
+/** The catalog with the free themes that ship with the app (content/skins-free.mjs) right after souldew's own look. */
+const CATALOG = { ...PACK_CATALOG, skins: PACK_CATALOG.skins.flatMap((s) => (s.id === 'classic' ? [s, ...FREE_SKINS] : [s])) };
+/** Themes whose stylesheet ships with the app – always available, nothing to inject. */
+export const BUILTIN_SKIN_IDS = new Set(FREE_SKINS.map((s) => s.id));
 
 export { CATALOG, EARNED_BANNERS };
 
@@ -96,6 +102,6 @@ export function owned(kind, id) {
 export function has(kind, id) {
   if (kind === 'banners' || kind === 'nameplates') return content.banners.has(id);
   if (kind === 'frames') return FREE_FRAME_IDS.has(id) || content.frameIds.has(id);
-  if (kind === 'skins') return id === 'classic' || content.skinCss.has(id);
+  if (kind === 'skins') return id === 'classic' || BUILTIN_SKIN_IDS.has(id) || content.skinCss.has(id);
   return false;
 }

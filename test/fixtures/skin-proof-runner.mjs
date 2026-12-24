@@ -12,7 +12,7 @@
 //      classic – and so like the full skin
 //   5. light skins: no field, popover, menu, hint, toast or dialog is drawn on a dark ground – on every view above and
 //      in the profile editor (a dialog), every light skin (the Settings search was a black pill on Soft Light)
-// Writes one JSON result: { ok, views, skins, previewSkins, boxes, contrast, banner, diffs: [...] }.
+// Writes one JSON result: { ok, views, skins (the pack's), builtinSkins, previewSkins, boxes, contrast, banner, diffs: [...] }.
 import { app, BrowserWindow } from 'electron';
 import { writeFileSync } from 'node:fs';
 
@@ -237,7 +237,7 @@ function seed(fake) {
 }
 
 app.whenReady().then(async () => {
-  const result = { ok: false, views: 0, skins: 0, previewSkins: 0, boxes: 0, glyphRuns: [], diffs: [], contrast: { checked: 0, min: {}, fails: [] }, banner: [], surfaces: { checked: 0, lightSkins: 0, dark: [] } };
+  const result = { ok: false, views: 0, skins: 0, builtinSkins: 0, previewSkins: 0, boxes: 0, glyphRuns: [], diffs: [], contrast: { checked: 0, min: {}, fails: [] }, banner: [], surfaces: { checked: 0, lightSkins: 0, dark: [] } };
   let fake = null;
   let seeded = null;
   try {
@@ -273,8 +273,12 @@ app.whenReady().then(async () => {
     await until("!!document.querySelector('.rail-plus')");
     await js("document.querySelector('.rail-plus').click(); true");
     await until("!document.querySelector('.cfx')");
-    const skins = await C("m.listSkins().filter((s) => s.id !== 'classic' && s.available).map((s) => s.id)");
-    result.skins = skins.length;
+    const packSkins = await C("m.listSkins().filter((s) => s.id !== 'classic' && s.available && !s.builtin).map((s) => s.id)");
+    // the free themes that ship with the app (Christmas, web/festive.css): proved like the pack's, in season or not
+    const builtinSkins = await C("m.catalog().skins.filter((s) => s.builtin).map((s) => s.id)");
+    const skins = [...packSkins, ...builtinSkins];
+    result.skins = packSkins.length;
+    result.builtinSkins = builtinSkins.length;
     const lightSkins = new Set(await C("m.listSkins().filter((s) => s.group === 'light').map((s) => s.id)"));
     result.surfaces.lightSkins = lightSkins.size;
     const checkSurfaces = async (id, where) => {
@@ -460,7 +464,7 @@ app.whenReady().then(async () => {
     await until("import('/lib/cosmetics/index.mjs').then((m) => !m.packState().entitled && !m.packState().loading)");
     await C('m.startPackPreview()');
     await until("import('/lib/cosmetics/index.mjs').then((m) => m.packState().preview)", 60000);
-    const previewSkins = await C("m.listSkins().filter((s) => s.id !== 'classic' && s.available).map((s) => s.id)");
+    const previewSkins = await C("m.listSkins().filter((s) => s.id !== 'classic' && s.available && !s.builtin).map((s) => s.id)");
     result.previewSkins = previewSkins.length;
     result.previewFonts = await js("import('/lib/cosmetics/state.mjs').then((s) => [...s.content.files.keys()].filter((p) => p.startsWith('fonts/')))");
     for (const view of [...VIEWS, 'friends', 'profile']) {

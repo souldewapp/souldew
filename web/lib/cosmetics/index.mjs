@@ -33,7 +33,7 @@ export function catalog() {
     banners: tag('banners', banners),
     frames: tag('frames', CATALOG.frames.map(inColl('frames'))),
     nameplates: tag('nameplates', nameplates),
-    skins: tag('skins', CATALOG.skins.map((s) => ({ ...s, hint: t(hintKey(s.id), s.hint) }))),
+    skins: tag('skins', CATALOG.skins.map((s) => ({ ...s, ...(s.nameKey ? { name: t(s.nameKey, s.name) } : {}), hint: t(hintKey(s.id), s.hint) }))),
     collections: { ...CATALOG.collections, banners: colls('banners', [...CATALOG.collections.banners, EARNED_COLLECTION]), frames: colls('frames', CATALOG.collections.frames) },
   };
 }

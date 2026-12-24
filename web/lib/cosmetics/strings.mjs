@@ -4,6 +4,7 @@
 // collection shows up as missing until it is translated). The items' own names (Dusk, Brass Ring …) stay as they are:
 // they are names.
 import CATALOG from './content/catalog.mjs';
+import FREE_SKINS from './content/skins-free.mjs';
 
 /** The earned banners' collection (web/lib/cosmetics/state.mjs EARNED_CATALOG) – not in the generated catalog. */
 export const EARNED_COLLECTION = { id: 'earned', name: 'Earned' };
@@ -16,6 +17,11 @@ export const collectionKey = (kind, id) => `plus.coll.${kind === 'frames' ? 'fra
 export function cosmeticStrings() {
   const out = {};
   for (const s of CATALOG.skins) if (s.hint) out[hintKey(s.id)] = s.hint;
+  // the free themes that ship with the app (content/skins-free.mjs): their line, and their name when it is a word
+  for (const s of FREE_SKINS) {
+    out[hintKey(s.id)] = s.hint;
+    if (s.nameKey) out[s.nameKey] = s.name;
+  }
   for (const kind of ['banners', 'frames']) for (const c of CATALOG.collections[kind] || []) out[collectionKey(kind, c.id)] = c.name;
   out[collectionKey('banners', EARNED_COLLECTION.id)] = EARNED_COLLECTION.name;
   return out;

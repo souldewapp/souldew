@@ -4,6 +4,10 @@
 
 ## 3.3.3
 
+- **Snow and a Christmas theme:** until 6 January, snow falls gently over souldew – never while a game is running,
+  and not at all if your system is set to reduce motion. Don't want it? Settings › General › Appearance › "Christmas
+  snow". There's also a free Christmas theme (pine, cranberry and candlelight) in the Theme list for everyone – your own
+  theme stays as it is unless you pick it.
 - **3DS: a catch sent to the PC counts** (ticket #89): in X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon and Ultra Sun/Ultra
   Moon, a Pokémon caught with six in your team goes straight to the PC – and souldew only read your team, so the catch
   counted only once you took it into your team, and its area stayed open meanwhile (often the later catches of a quick

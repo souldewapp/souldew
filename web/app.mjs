@@ -76,6 +76,8 @@ import { UsageAsk } from './views/usageask.mjs';
 import { USAGE_ASK, USAGE_ASK_EVENT, usageAskDue, mayAskUsage, usageAnswerPatch, usageDismissPatch } from '/shared/usageask.mjs';
 import { STAR_ASK, STAR_ASK_EVENT, countStarDay, starAskDue, quietLaunch, mayAskStar, updateCardShown, linkSessionActive, starAskDonePatch } from '/shared/starask.mjs';
 import { HandheldView } from './views/handheld.mjs';
+import { Snow } from './views/snow.mjs';
+import { snowShows } from './lib/festive.mjs';
 import { railGroups, FOOT_SECTIONS } from './lib/railnav.mjs';
 import { accountEvent, useAccount, signIn, cancelSignIn, cosmeticsPackAccess } from './lib/account.mjs';
 import { useSocial } from './lib/socialapp.mjs';
@@ -1376,6 +1378,7 @@ function App() {
         <div class="cards-dock"><${RpsCards} /><${TogetherCards} /><${RaidCards} /></div>
       </main>
     </div>
+    <${Snow} on=${snowShows({ config: status?.config, playing, boot, onboarding: showOnboarding })} />
     ${showOnboarding && !boot && html`<${Onboarding} onDone=${() => navigate('library')} />`}
     ${showOnboarding && !boot && native && html`<div class="titlebar-drag onb-drag"></div>`}
     ${boot && html`<${BootScreen} sound=${soundOn.current} onDone=${() => setBoot(false)} />`}

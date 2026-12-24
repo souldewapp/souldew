@@ -6,11 +6,12 @@
 // isn't loaded yet – applied the moment it is, if still owned), and a preview (Settings: tried on, never saved,
 // reverted by endPreview()). Independent of html[data-theme] (the colour schemes): every skin carries its own rules for
 // High contrast, Red-green safe and Blue-yellow safe.
-import { CATALOG, content, onChange, owned, has } from './state.mjs';
+import { CATALOG, BUILTIN_SKIN_IDS, content, onChange, owned, has } from './state.mjs';
 import { b64encode } from './pack/format.mjs';
 import { syncTitleBar } from '../theme.mjs';
 import { t } from '../i18n.mjs';
 import { hintKey } from './strings.mjs';
+import { inSeason } from '../festive.mjs';
 
 const KEY = 'sl-skin';
 const MIME = { woff2: 'font/woff2', woff: 'font/woff', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp' };
@@ -52,7 +53,7 @@ export function skinCss(id) {
 
 function inject(id) {
   const doc = typeof document !== 'undefined' ? document : null;
-  if (!doc || !id) return true;
+  if (!doc || !id || BUILTIN_SKIN_IDS.has(id)) return true; // a free theme's stylesheet is linked by index.html
   if (doc.querySelector(`style[data-cos-skin="${id}"]`)) return true;
   const css = skinCss(id);
   if (css == null) return false;
@@ -123,9 +124,14 @@ export function onSkinChange(fn) {
   return () => listeners.delete(fn);
 }
 
-/** The catalog's skins: { id, name, hint, group: 'dark' | 'light', plus, sw, owned, available } */
-export function listSkins() {
-  return CATALOG.skins.map((s) => ({ id: s.id, name: s.name, hint: t(hintKey(s.id), s.hint), group: s.group, plus: s.plus, sw: s.sw, owned: owned('skins', s.id), available: has('skins', s.id) }));
+/**
+ * The catalog's skins: { id, name, hint, group: 'dark' | 'light', plus, builtin, sw, owned, available }. A seasonal
+ * free theme (Christmas) only in its season – or while it is the one worn or tried on.
+ */
+export function listSkins(now = Date.now()) {
+  const keep = (s) => !s.seasonal || inSeason(now) || s.id === committed || s.id === pending || s.id === previewing;
+  return CATALOG.skins.filter(keep).map((s) => ({ id: s.id, name: s.nameKey ? t(s.nameKey, s.name) : s.name, hint: t(hintKey(s.id), s.hint), group: s.group, plus: s.plus,
+    builtin: !!s.builtin, sw: s.sw, owned: owned('skins', s.id), available: has('skins', s.id) }));
 }
 
 // the pack changed (loaded, re-verified, wiped): drop what was injected, re-resolve, honour a pending wish

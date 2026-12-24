@@ -1220,6 +1220,8 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
         ctrScale: validScale(config.ctrScale),
         ctrFfHintOff: config.ctrFfHintOff === true,
         wholePixels: config.wholePixels === true,
+        // the festive season's snow (web/lib/festive.mjs – when the season is, the page decides): on unless switched off
+        snow: config.snow !== false,
         skin: validSkinId(config.skin),
         launchAnimation: cleanLaunchLook(config.launchAnimation),
         launchPace: cleanLaunchPace(config.launchPace),
@@ -1254,7 +1256,7 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
     const allowed = {};
     // No path-like keys here: emulatorPaths decides which program /launch runs, libraryFolders which folders are
     // scanned (set via /api/library/folders). Neither may be writable by a plain config POST.
-    for (const k of ['lang', 'onboarded', 'playerName', 'emulatorFor', 'lastRun', 'bootAnimation', 'sounds', 'shareScreen', 'shortcuts', 'controls', 'theme', 'pads', 'speedGuard', 'turboMax', 'fullTurbo', 'nativeCore', 'nativeEngine', 'gbLook', 'gpuBackend', 'gpuFallback', 'nag', 'nagOff', 'starAsk', 'padNav', 'ctrRenderer', 'ctrScale', 'wholePixels', 'skin', 'launchAnimation', 'launchPace', 'launchClear', 'handheld', 'favourites', 'presence', 'usageCount', 'usageAsk', 'updateCheck', 'whatsNew', 'uiScale', 'uiScaleHint', 'ctrFfHintOff', 'playLayouts']) {
+    for (const k of ['lang', 'onboarded', 'playerName', 'emulatorFor', 'lastRun', 'bootAnimation', 'sounds', 'shareScreen', 'shortcuts', 'controls', 'theme', 'pads', 'speedGuard', 'turboMax', 'fullTurbo', 'nativeCore', 'nativeEngine', 'gbLook', 'gpuBackend', 'gpuFallback', 'nag', 'nagOff', 'starAsk', 'padNav', 'ctrRenderer', 'ctrScale', 'wholePixels', 'skin', 'launchAnimation', 'launchPace', 'launchClear', 'handheld', 'favourites', 'presence', 'usageCount', 'usageAsk', 'updateCheck', 'whatsNew', 'uiScale', 'uiScaleHint', 'ctrFfHintOff', 'playLayouts', 'snow']) {
       if (k in body) allowed[k] = body[k];
     }
     // Discord Rich Presence (server/lib/discordactivity.mjs): on unless switched off
@@ -1282,6 +1284,8 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
       if (was.done) allowed.starAsk.done = true;
     }
     if ('wholePixels' in allowed) allowed.wholePixels = allowed.wholePixels === true;
+    // the festive season's snow (web/lib/festive.mjs): on unless switched off
+    if ('snow' in allowed) allowed.snow = allowed.snow !== false;
     // souldew+ look (web/lib/cosmetics): an id from the catalog – whether the account owns it is the page's business
     // (the pack is only there when it does); the config just must not hold anything but an id
     if ('skin' in allowed) allowed.skin = validSkinId(allowed.skin);

@@ -5957,5 +5957,9 @@
   "app.brokenText": "Falta una parte de souldew en este ordenador; lo más probable es que una actualización no terminara. Vuelve a descargar el instalador desde souldew.app y ejecútalo. Tus runs y partidas guardadas están a salvo: se guardan en su propia carpeta y el instalador no las toca.",
   "app.brokenMissing": "Falta: {file}",
   "app.brokenDownload": "Abrir souldew.app",
-  "app.brokenClose": "Cerrar"
+  "app.brokenClose": "Cerrar",
+  "set.snow": "Nieve navideña",
+  "set.snowHint": "La nieve cae suavemente sobre souldew hasta el 6 de enero – nunca mientras hay un juego en marcha. El tema Navidad está en la lista de arriba.",
+  "skin.christmas": "Navidad",
+  "plus.hint.christmas": "Abeto, arándano rojo y luz de vela"
 }
