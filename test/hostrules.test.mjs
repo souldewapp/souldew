@@ -44,7 +44,7 @@ const build = (o = {}) => buildRun({ romId: ROM, randomize: false, config: {}, p
 /** The host's own rules – every rule off its default. */
 const MINE = {
   typeClause: 'party', dupes: 'both', missedDupes: true, failKillsPair: false, shinyClause: false, gifts: 'free', levelCaps: false, hardCap: false,
-  cheats: true, cheatSet: 'balls,money', lives: 3, livesPool: 'player', typeHelp: false, autoAssign: false, autoDeath: false, startAtBalls: false,
+  cheats: true, cheatSet: 'balls,money', lives: 3, livesPool: 'player', typeHelp: false, autoAssign: false, autoDeath: false, autoBox: false, startAtBalls: false,
   linkTrades: 'off', linkBattles: 'on', linkBattleDeaths: true, linkWagers: 'off', linkWagerCap: 5000, itemGifts: 'off', raids: 'off', raidDeaths: false,
   saveImports: true, clock: 1440 + 120,
   // (3.1's challenge modes: their options set, every mode off – a run that uses one travels as a newer pack, test/modes.test.mjs)
@@ -479,6 +479,7 @@ test('every change of the host goes to the log, in clear words', () => {
     'rule p1 turned off “Check level caps” for everyone',
     'rule p1 turned off “Enter new catches automatically” for everyone',
     'rule p1 turned off “Gifts between us” for everyone',
+    'rule p1 turned off “Put dead Pokémon and those linked to them into the PC” for everyone',
     'rule p1 turned off “Shiny clause: shinies may always be caught and stay unlinked” for everyone',
     'rule p1 turned off “Trades between us (link)” for everyone',
     'rule p1 turned on “Allow importing a save file” for everyone',

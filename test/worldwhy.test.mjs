@@ -47,6 +47,8 @@ test('why a ROM has no table: another language by its game code, a hack, Gen 5, 
   assert.equal(nds('CPUF'), 'language', 'French Platinum (found by its family, searched for)');
   assert.equal(nds('APAD'), 'language', 'German Pearl');
   assert.equal(nds('IRBO'), 'gen5', 'Black');
+  assert.equal(nds('IRED'), 'language', 'German Black 2 – the English one has a table');
+  assert.equal(nds('IRDF'), 'language', 'French White 2');
   const gba = (code) => tableWhy({ system: 'gba', entry: findEntry(addresses, { platform: 'gba', code }), code, known });
   assert.equal(gba('BPEF'), 'language', 'French Emerald');
   assert.equal(gba('ZZZE'), 'game');

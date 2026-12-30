@@ -1,5 +1,5 @@
-// Shared World on the DS, the player page's half (docs/MULTIPLAYER.md › 9, "Gen 4"): the partners in the 3D field of
-// Platinum, Diamond/Pearl and HeartGold/SoulSilver – their own overworld sprites from this computer's ROM, stood on the
+// Shared World on the DS, the player page's half (docs/MULTIPLAYER.md › 9, "Gen 4", "Black 2 / White 2"): the partners in the
+// 3D field of Platinum, Diamond/Pearl, HeartGold/SoulSilver and Black 2/White 2 – their own overworld sprites from this computer's ROM, stood on the
 // field with the game's own camera (shared/worldds.mjs projects with the matrices the game hands its 3D engine), scaled
 // with the distance like the game's billboards, with their names, the Pokémon following them, the emotes, the A menu
 // and rock-paper-scissors (web/lib/worldui.mjs, the same as on the GBA). Nothing is written into the game.
@@ -9,8 +9,8 @@
 import { Track, unpackState, Follower, followerHidden, DIR, chainReaders, rangeReader, APress, PictureClock, pixelSnapper, StepGate } from '/shared/world.mjs';
 import { edgeArrow } from '/shared/together.mjs';
 import {
-  dsWorldTable, dsPointers, dsWatchRanges, dsReadFrame, Displayed, billboard, project, dsPlayer, dsDrawable, dsMapKey,
-  dsFacedPartner, dsAvatarSheets, dsAvatarFrame, dsFollowerFrame, findFollowerTable, btxSheet,
+  dsWorldTable, dsPointers, dsWatchRanges, dsReadFrame, Displayed, DisplayedByFrame, WarpEvents, HeldPicture, pictureLight, pictureSpan, pictureWindows, fadeLeft, billboard, project, dsPlayer, dsDrawable, dsMapKey,
+  dsFacedPartner, dsAvatarSheets, ds5AvatarSheets, ds5DataLocation, ds5Zones, dsAvatarFrame, dsFollowerFrame, findFollowerTable, btxSheet,
   findIconPalettes, dsMonIcon, measureTint, depthAt, parseDepth, depthMask, depthRects, depthPixel, DS_SCREEN, DS_TILE,
 } from '/shared/worldds.mjs';
 import { ART, HAND_ART, artSize } from '/lib/worldart.mjs';
@@ -51,7 +51,8 @@ export async function startDs(host, cfg) {
   const gfx = await loadGraphics(rom, t).catch((e) => (console.warn('shared world (DS) sprites', e), null));
   if (!gfx?.avatars?.walk?.[0]) return none({ code, why: 'sprites' });
   // (the self-check reads where the save data in RAM says the player is)
-  return worldDs(host, t, gfx, (read) => gen4SaveLocation(entry, read));
+  // (Black 2/White 2: the game data's own copy of it)
+  return worldDs(host, t, gfx, (read) => (t.gen === 5 ? ds5DataLocation(t, read) : gen4SaveLocation(entry, read)));
 }
 
 /**
@@ -67,7 +68,8 @@ async function loadGraphics(rom, t) {
   };
   const mm = narc(t.mmodel);
   if (!mm) return null;
-  const avatars = dsAvatarSheets(mm, t.sprites);
+  const avatars = t.gen === 5 ? ds5AvatarSheets(mm, t.sprites) : dsAvatarSheets(mm, t.sprites);
+  if (t.gen === 5) t.zones = ds5Zones(narc('a/0/1/2')?.[0], narc('a/0/0/9'));
   const arm9 = ndsArm9(rom).bytes;
   let followers = null;
   if (t.followers === 'overworld') {
@@ -82,9 +84,10 @@ async function loadGraphics(rom, t) {
   // the party icons: Diamond/Pearl/Platinum's followers, and every game's catches popping up (playing together)
   let icons = null;
   if (t.icons) {
-    const at = findIconPalettes(arm9);
+    const at = findIconPalettes(arm9, t.gen === 5);
+    const of = t.gen === 5 ? { max: 649, stride: 2 } : { max: 493, stride: 1 };
     const files = at >= 0 ? narc(t.icons) : null;
-    if (files) icons = { kind: 'icons', pals: arm9.slice(at, at + 494), files };
+    if (files) icons = { kind: 'icons', pals: arm9.slice(at, at + of.max + 1), files, of };
   }
   if (!followers && icons) followers = icons;
   return { avatars, followers, icons };
@@ -118,7 +121,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
   const followers = new Map(); // slot → Follower
   const ownFollower = new Follower();
   const shownAt = new Map(); // slot → their box this picture { x, top, bottom } (the menu, the name tag)
-  const displayed = new Displayed();
+  const displayed = t.gen === 5 ? new DisplayedByFrame() : new Displayed();
   const canvases = new WeakMap(); // rgba → canvas
   const folSheets = new Map(); // species → sheet | null
   let ptr = null; // the field's heap objects, as last watched
@@ -151,6 +154,8 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
   let lastA = null; // (diagnostics: the last A press and what came of it)
   let lastOnField = null;
   let tint = [1, 1, 1]; // the field's light on its billboards (measureTint), applied to everything drawn
+  let toward = t.toward; // how far the game brings its sprites toward the camera (Black 2 / White 2: measured, bringNear)
+  let lift = [0, 0, 0]; // … and its fog's, added after it (Black 2 / White 2)
   // the map in front (shared/worldds.mjs depthMask): the DS's 3D depth in the rectangles named, with every picture
   let depthNext = null; // (arrived, for the picture whose bytes come next)
   let depthNow = null; // this picture's
@@ -181,7 +186,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
 
   /** A frame as a canvas – lit like the field (`lit`: the tint applies; the masks stay as they are). */
   const canvasOf = (rgba, w, h, lit = true) => {
-    const key = lit ? tint.map((v) => Math.round(v * 32)).join(',') : 'raw';
+    const key = lit ? [...tint.map((v) => Math.round(v * 32)), ...lift.map((v) => Math.round(v / 8))].join(',') : 'raw';
     let c = canvases.get(rgba);
     if (!c || c.key !== key) {
       c = document.createElement('canvas');
@@ -189,12 +194,12 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
       c.height = h;
       c.key = key;
       let px = rgba;
-      if (lit && key !== '32,32,32') {
+      if (lit && key !== '32,32,32,0,0,0') {
         px = new Uint8ClampedArray(rgba);
         for (let i = 0; i < px.length; i += 4) {
-          px[i] *= tint[0];
-          px[i + 1] *= tint[1];
-          px[i + 2] *= tint[2];
+          px[i] = px[i] * tint[0] + lift[0];
+          px[i + 1] = px[i + 1] * tint[1] + lift[1];
+          px[i + 2] = px[i + 2] * tint[2] + lift[2];
         }
       }
       c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0);
@@ -217,7 +222,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
         s = b ? btxSheet(b) : null;
         if (s) s.kind = 'overworld';
       } else {
-        const ic = dsMonIcon(f.files, f.pals, lead.species);
+        const ic = dsMonIcon(f.files, f.pals, lead.species, f.of);
         if (ic) s = { kind: 'icon', w: 32, h: 32, frames: ic.frames.map((rgba) => ({ rgba, w: 32, h: 32 })), top: ic.top, bottom: ic.bottom, left: ic.left, right: ic.right };
       }
       folSheets.set(lead.species, s);
@@ -272,26 +277,117 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
         at: Object.fromEntries(Object.entries(drawnDebug).map(([k, d]) => [k, [d.x, d.y, d.frame, ...(d.w || [])]])) });
     }
   }
+  // Going through a door (Gen 5): the game calls that an event like a message, and for its three seconds everybody was
+  // gone – from the step into the door until you can walk again. They stay: drawn as before while the old map is there,
+  // held (and brought closer with it) while the game shows its last picture, and drawn in the new place as soon as it
+  // has faded in: the picture stands still, or your own figure is found in it.
+  const OTHER_MS = 200;
+  const HOLD_MS = 6000;
+  const warps = new WarpEvents(t.warpEvent || 0);
+  let door = null; // { step: 'leave' | 'hold' | 'arrive', map, at, held?, seen? }
+  // Any other event – a talk, a scene of the game – leaves everybody where they are: behind the game's text windows, and
+  // gone with the picture when it fades. (Gen 5: elsewhere the windows weren't tried, an event hides them as before.)
+  let scene = null; // { span: the picture's when it began, left: how much a fade leaves, windows }
+  const cut = document.createElement('canvas');
+  cut.width = DS_SCREEN.w;
+  cut.height = DS_SCREEN.h;
+  const cutCtx = cut.getContext('2d');
+  function watchScene(fresh) {
+    if (t.gen !== 5 || !fresh) return;
+    const pic = host.picture?.();
+    if (!pic || door || !latest?.field || (!latest.task && dsDrawable(shown))) {
+      // (between two maps of one scene there is no field: the picture before it still counts)
+      if (latest?.field || door) scene = null;
+      return;
+    }
+    const span = pictureSpan(pic);
+    scene ??= { span, left: 1, windows: null };
+    scene.left = fadeLeft(scene.span, span);
+    scene.windows = pictureWindows(pic);
+    if (!scene.windows) return;
+    const img = cutCtx.createImageData(DS_SCREEN.w, DS_SCREEN.h);
+    scene.windows.mask.forEach((v, i) => { img.data[i * 4 + 3] = v * 255; });
+    cutCtx.putImageData(img, 0, 0);
+  }
+  const underWindow = (x, y) => !!scene?.windows?.rects.some(([rx, ry, w, h]) => x > rx - 8 && x < rx + w + 8 && y > ry && y < ry + h + 12);
+  function passDoor(fresh) {
+    if (t.gen !== 5 || !fresh) return;
+    const now = performance.now();
+    const r = latest;
+    const warp = warps.feed(r);
+    if (!door) {
+      if (r?.field && r.task && warp && r.event === warp && opacity) door = { step: 'leave', map: r.map, at: now, light: host.picture?.() ? pictureLight(host.picture()) : 0 };
+      return;
+    }
+    // (the picture is three frames behind: over once that one is free, too)
+    if ((r?.field && !r.task && dsDrawable(shown)) || now - door.at > HOLD_MS * 2) return endDoor();
+    // (the mirror still had the last door's event for a moment: a message after all – one reading alone says nothing,
+    // it may have been made while the game changed its events)
+    door.other = r?.field && r.event && r.event !== warp ? door.other ?? now : null;
+    if (door.step === 'leave' && door.other !== null && now - door.other > OTHER_MS) return endDoor();
+    if (door.step === 'leave') {
+      const pic = host.picture?.();
+      const dark = !pic || pictureLight(pic) < door.light * 0.7; // (out of a house it goes black at once)
+      if (dark) door = { ...door, step: 'arrive', at: now };
+      else if (!r?.field || r.map !== door.map) door = opacity ? { ...door, step: 'hold', at: now, held: new HeldPicture(pic) } : { ...door, step: 'arrive', at: now };
+    } else if (door.step === 'hold') {
+      const pic = host.picture?.();
+      const m = pic && now - door.at < HOLD_MS ? door.held.feed(pic) : null;
+      if (!m) {
+        zoomLayer(1);
+        door = { ...door, step: 'arrive', at: now, held: null };
+      } else zoomLayer(m.scale);
+    }
+    if (door.step === 'arrive' && !door.seen && r?.field && shown?.field && shown.map === r.map && r.map !== door.map) {
+      const me = dsPlayer(t, shown);
+      const pic = host.picture?.();
+      if (me && pic && now - (door.lookedAt ?? 0) > 90) {
+        door.lookedAt = now;
+        door.seen = pictureLight(pic) > 16 && (!!door.last?.still(pic) || relight(me));
+        door.last = new HeldPicture(pic);
+      }
+    }
+  }
+  function endDoor() {
+    door = null;
+    zoomLayer(1);
+  }
+  /** The layer as much closer as the picture under it – cut at the picture's edge. */
+  function zoomLayer(k) {
+    layer.style.transform = k === 1 ? '' : `scale(${k})`;
+    layer.style.clipPath = k === 1 ? '' : `inset(${(1 - 1 / k) * 50}%)`;
+  }
+  /** Can the partners be drawn over this reading: free to walk, in an event, or on the way through a door (above). */
+  function drawable(r) {
+    if (dsDrawable(r)) return true;
+    if (t.gen !== 5 || !r?.field || !r.running || !r.parent || r.child) return false;
+    if (door) return door.step === 'leave' ? r.map === door.map : door.step === 'arrive' && !!door.seen;
+    return true;
+  }
+
   function draw(now, fresh) {
     if (!(++ticks % 30)) rewatch();
     if (fresh) {
       depthNow = depthNext;
       depthNext = null;
       latest = dsReadFrame(t, reader(), ptr);
-      shown = displayed.feed(latest);
+      shown = displayed.feed(latest, watched?.frameNo ?? null);
       // (the pointers moved – a new map: watch the new ones right away)
       if (latest && latest.field === false && ptr) rewatch();
     }
+    passDoor(fresh);
+    watchScene(fresh);
     check(performance.now());
     if (now - lastState >= STATE_MS - 4) { // (on the pictures' clock: every 4th picture)
       lastState = now;
       sendState();
     }
     const rect = placeLayer();
-    const can = cfg.enabled && trust.ok && dsDrawable(shown) && dsDrawable(latest);
+    if (door?.step === 'hold' && rect && active() && host.ready()) return; // (what was drawn last stays, with its picture)
+    const can = cfg.enabled && trust.ok && drawable(shown) && drawable(latest);
     const m = shown;
     const me = dsPlayer(t, shown);
-    if (fresh && can && me && now - tintAt > 400) relight(me);
+    if (fresh && can && me && now - tintAt > 400 && (!scene || scene.left === 1)) relight(me);
     const key = me ? me.map : -1;
     const partT = gate.at(now, fresh, me?.x, me?.y, me?.map);
     // the partners where the picture is now; their followers walk on even while nothing is drawn
@@ -299,23 +395,24 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
     for (const [slot, tr] of tracks) {
       const s0 = tr.sample(partT);
       // (a partner in a battle stays where it began, with a ⚔ – their follower is in the battle with them)
-      const s = standIn(s0, tr, null, !!tg.battles[slot]);
+      const s = standIn(s0, tr, null, !!tg.battles[slot], partT);
       const here = !!s && !s.hidden && s.fam === t.fam && s.map === key;
       list.push({ slot, s, here });
-      followTrail(slot, s0, !!s0 && !s0.hidden && s0.fam === t.fam && s0.map === key);
+      followTrail(slot, s, here);
     }
-    const ownOn = cfg.follow && cfg.lead && t.followers !== 'overworld' && trust.ok && me && !followerHidden(me) && dsDrawable(shown);
+    const ownOn = cfg.follow && cfg.lead && t.followers !== 'overworld' && trust.ok && me && !followerHidden(me) && drawable(shown);
     const own = ownOn ? ownFollower.update(`L${key}`, me.x, me.y, me.facing) : null;
     if (!own) ownFollower.trail = [];
     shownAt.clear();
     drawnDebug = {};
     if (!rect || !active() || !host.ready()) {
       near = 0;
+      opacity = 0; // (remembered: else the layer stayed invisible once the picture is back)
       canvas.style.opacity = '0';
       for (const el of ui.tags.values()) el.style.opacity = '0';
       return;
     }
-    const target = trust.ok && dsDrawable(shown) && dsDrawable(latest) ? 1 : 0;
+    const target = trust.ok && drawable(shown) && drawable(latest) ? Math.round((scene?.left ?? 1) * 100) / 100 : 0;
     if (target !== opacity) {
       opacity = target;
       canvas.style.opacity = String(opacity);
@@ -328,7 +425,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
         if (!p.here) continue;
         const sheet = sheetFor(p.s.kind, p.s.gender);
         const [sx, sy] = snap(p.slot, p.s.x, p.s.y);
-        const bb = billboard(m, sx, p.s.h ?? me?.h ?? 0, sy, sheet.w, sheet.h, t.foot);
+        const bb = billboard(m, sx, p.s.h ?? me?.h ?? 0, sy, sheet.w, sheet.h, t.foot, t.size);
         if (!bb || bb.x > DS_SCREEN.w + 8 || bb.x + bb.w < -8 || bb.y > DS_SCREEN.h + 8 || bb.y + bb.h < -24) continue;
         sprites.push({ type: 'partner', slot: p.slot, s: p.s, sheet, bb, at: [sx, p.s.h ?? me?.h ?? 0, sy] });
         const f = followers.get(p.slot)?.last;
@@ -336,7 +433,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
         if (f && !f.hidden && fs && !followerHidden(p.s)) addFollower(sprites, p.slot, f, fs, leads.get(p.slot), p.s.h ?? me?.h ?? 0);
       }
     }
-    if (own && !own.hidden && dsDrawable(shown)) {
+    if (own && !own.hidden && drawable(shown)) {
       const fs = followerFor(cfg.lead);
       if (fs) addFollower(sprites, cfg.me, own, fs, cfg.lead, me.h);
     }
@@ -344,13 +441,13 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
     if (can) {
       for (const tb of tg.tombs || []) {
         if (tb.fam !== t.fam || tb.map !== key) continue;
-        const bb = billboard(m, tb.x, tb.h ?? me?.h ?? 0, tb.y, tombSheet().w, tombSheet().h, t.foot);
+        const bb = billboard(m, tb.x, tb.h ?? me?.h ?? 0, tb.y, tombSheet().w, tombSheet().h, t.foot, t.size);
         if (bb && bb.x < DS_SCREEN.w + 8 && bb.x + bb.w > -8 && bb.y < DS_SCREEN.h + 8 && bb.y + bb.h > -8) sprites.push({ type: 'tomb', slot: tb.slot, id: tb.id, sheet: tombSheet(), bb, at: [tb.x, tb.h ?? me?.h ?? 0, tb.y] });
       }
     }
     // the local player: partners behind them lose what the player's figure covers (their own sheet, every frame of
     // the direction they face – the game draws one of those)
-    const localBb = me ? billboard(m, me.x, me.h, me.y, 32, 32, t.foot) : null;
+    const localBb = me ? billboard(m, me.x, me.h, me.y, 32, 32, t.foot, t.size) : null;
     const localMask = me && localBb ? silhouette(sheetFor(me.kind, me.gender), me.facing) : null;
     const order = { tomb: 0, follower: 1 };
     sprites.sort((a, b) => a.bb.foot - b.bb.foot || (order[a.type] ?? 2) - (order[b.type] ?? 2));
@@ -366,7 +463,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
       // (and you, and HGSS's Pokémon behind you: the light is measured off them)
       const fm = shown?.follow;
       const fs = fm?.active ? followerFor({ species: fm.species }) : null;
-      const fbb = fs ? billboard(m, fm.x, fm.y, fm.z, fs.w, fs.h, t.foot) : null;
+      const fbb = fs ? billboard(m, fm.x, fm.y, fm.z, fs.w, fs.h, t.foot, t.size) : null;
       askDepth([...sprites, ...(localBb ? [{ bb: localBb }] : []), ...(fbb ? [{ bb: fbb }] : [])]);
     }
     // names and bubbles
@@ -374,7 +471,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
       const el = ui.tagFor(p.slot);
       if (!el) continue;
       const sp = sprites.find((x) => x.type === 'partner' && x.slot === p.slot);
-      const vis = !!sp && can;
+      const vis = !!sp && can && target > 0.5 && !underWindow(sp.bb.cx, sp.bb.y + sp.sheet.top * sp.bb.k);
       el.style.opacity = vis ? '1' : '0';
       el.style.pointerEvents = vis ? 'auto' : 'none';
       if (!vis) continue;
@@ -396,6 +493,12 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
     if (can && mine && now < mine.until && localBb) {
       const head = localBb.y + sheetFor(me.kind, me.gender).top * localBb.k;
       drawBubble(ctx, localBb.cx, head - 1, cfg.players[cfg.me]?.color || '#fff', now - mine.start, mine.art, !!mine.lose && now - mine.start > 500);
+    }
+    if (scene?.windows) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(cut, 0, 0);
+      ctx.restore();
     }
     // a partner's "come here": an arrow at the edge toward them (or over the spot when it's on the picture)
     tgDrawn = { ping: can && cfg.enabled && tg.ping ? drawPing(tg.ping, me, now) : null, tombs: sprites.filter((x) => x.type === 'tomb').map((x) => x.id),
@@ -419,7 +522,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
     const f = gfx.icons;
     if (!f || !lead) return null;
     if (!pops.has(lead.species)) {
-      const ic = dsMonIcon(f.files, f.pals, lead.species);
+      const ic = dsMonIcon(f.files, f.pals, lead.species, f.of);
       pops.set(lead.species, ic ? { ...ic, frames: ic.frames.map((rgba) => canvasOf(rgba, 32, 32, false)) } : null);
     }
     return pops.get(lead.species);
@@ -450,35 +553,56 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
   }
 
   /**
+   * Black 2 / White 2 bring their sprites nearer by another amount outside (14) and in a house (9): read off your own
+   * sprite in the depth buffer. Its middle only – grass stands before the feet, and the hair's edge is see-through.
+   */
+  function bringNear(me, sheet) {
+    const bb = depthNow && billboard(shown, me.x, me.h, me.y, sheet.w, sheet.h, t.foot, t.size);
+    if (!bb) return;
+    const found = [];
+    for (let y = 10; y < 18; y++) for (let x = 13; x < 19; x++) found.push(depthPixel(depthNow, Math.round(bb.x + x * bb.k), Math.round(bb.y + y * bb.k)));
+    const d = found.sort((a, b) => a - b)[found.length >> 1];
+    if (!(d >= 0) || found.filter((v) => v === d).length < found.length / 2) return; // (not known there, or somebody stands before you)
+    const off = (k) => Math.abs(depthAt(shown, me.x, me.h, me.y, { wbuffer: depthNow.wbuffer, toward: k }) - d);
+    let best = 0;
+    for (let k = 1; k <= 24; k++) if (off(k) < off(best)) best = k;
+    if (best >= 4 && best <= 20) toward = best;
+  }
+
+  /**
    * The field's light, off the local player standing still (their standing frame is what the game draws then): a fit
    * that doesn't match – something in front of them, an animation – is skipped.
    */
   function relight(me) {
     tintAt = performance.now();
     const pic = host.picture?.();
-    if (!pic || me.x !== me.tx * DS_TILE + DS_TILE / 2 || me.y !== me.ty * DS_TILE + DS_TILE / 2) return;
+    if (!pic || me.x !== me.tx * DS_TILE + DS_TILE / 2 || me.y !== me.ty * DS_TILE + DS_TILE / 2) return false;
     // your own sprite, standing – or (HGSS) the Pokémon the game walks behind you, where it covers you
     const sheet = sheetFor(me.kind, me.gender);
+    if (t.gen === 5) bringNear(me, sheet);
     const fm = shown?.follow;
     const fsheet = fm?.active && fm.facing >= 0 && fm.facing <= 3 ? followerFor({ species: fm.species }) : null;
     const tries = [{ sheet, i: dsAvatarFrame(sheet, me.facing, false, 0, 0, me.kind), at: [me.x, me.h, me.y] }];
     if (fsheet?.kind === 'overworld') tries.push({ sheet: fsheet, i: dsFollowerFrame(fsheet, [DIR.N, DIR.S, DIR.W, DIR.E][fm.facing], false, 0), at: [fm.x, fm.y, fm.z] });
     for (const tr of tries) {
-      const bb = billboard(shown, tr.at[0], tr.at[1], tr.at[2], tr.sheet.w, tr.sheet.h, t.foot);
+      const bb = billboard(shown, tr.at[0], tr.at[1], tr.at[2], tr.sheet.w, tr.sheet.h, t.foot, t.size);
       if (!bb || Math.abs(bb.k - 1) > 0.03) continue;
       // (with the depth: only the pixels at that sprite's depth – something may stand in front of it)
       let keep = null;
       if (depthNow) {
-        const d0 = depthAt(shown, tr.at[0], tr.at[1], tr.at[2], { wbuffer: depthNow.wbuffer, toward: t.toward });
-        const tol = Math.max(2, Math.abs(depthAt(shown, tr.at[0], tr.at[1], tr.at[2], { wbuffer: depthNow.wbuffer, toward: t.toward + 2 }) - d0));
+        const d0 = depthAt(shown, tr.at[0], tr.at[1], tr.at[2], { wbuffer: depthNow.wbuffer, toward });
+        const tol = Math.max(2, Math.abs(depthAt(shown, tr.at[0], tr.at[1], tr.at[2], { wbuffer: depthNow.wbuffer, toward: toward + 2 }) - d0));
         keep = (sx, sy) => { const d = depthPixel(depthNow, sx, sy); return d >= 0 && Math.abs(d - d0) <= tol; };
       }
-      const r = measureTint(pic, tr.sheet.frames[tr.i], Math.round(bb.x), Math.round(bb.y), keep);
+      const r = measureTint(pic, tr.sheet.frames[tr.i], Math.round(bb.x), Math.round(bb.y), keep, { haze: t.gen === 5 });
       tintErr = r ? Math.round(r.err * 10) / 10 : null;
-      if (!r || r.err > 10) continue;
+      // (a black picture fits every sprite: that's a fade, not the light)
+      if (!r || r.err > 10 || (door && Math.max(...r.tint) < 0.35)) continue;
       tint = tint.map((v, k) => Math.round((v * 0.5 + r.tint[k] * 0.5) * 100) / 100);
-      return;
+      lift = lift.map((v, k) => Math.round((v + r.lift[k]) * 5) / 10);
+      return true;
     }
+    return false;
   }
 
   /**
@@ -488,7 +612,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
   function depthCut(sp) {
     const { bb } = sp;
     const box = { x: Math.floor(bb.x), y: Math.floor(bb.y), w: Math.ceil(bb.x + bb.w) - Math.floor(bb.x), h: Math.ceil(bb.y + bb.h) - Math.floor(bb.y) };
-    const limit = depthAt(shown, sp.at[0], sp.at[1], sp.at[2], { wbuffer: depthNow.wbuffer, toward: t.toward + DEPTH_MARGIN });
+    const limit = depthAt(shown, sp.at[0], sp.at[1], sp.at[2], { wbuffer: depthNow.wbuffer, toward: toward + DEPTH_MARGIN });
     const mask = depthMask(depthNow, box, Infinity, limit);
     let n = 0;
     if (mask) for (const v of mask) n += v;
@@ -518,7 +642,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
     const k = `${sheet.name}:${facing}`;
     if (!silCache.has(k)) {
       const d = { [DIR.N]: 0, [DIR.S]: 1, [DIR.W]: 2, [DIR.E]: 3 }[facing] ?? 1;
-      const idx = sheet.frames.length >= 16 ? [0, 1, 2, 3].map((i) => d * 4 + i) : [Math.min(d, sheet.frames.length - 1)];
+      const idx = sheet.per === 3 ? [0, 1, 2].map((i) => d * 3 + i) : sheet.frames.length >= 16 ? [0, 1, 2, 3].map((i) => d * 4 + i) : [Math.min(d, sheet.frames.length - 1)];
       const rgba = new Uint8ClampedArray(sheet.w * sheet.h * 4);
       for (const i of idx) {
         const f = sheet.frames[i].rgba;
@@ -531,7 +655,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
 
   function addFollower(list, slot, f, sheet, lead, h) {
     const [fx, fy] = snap(`f:${slot}`, f.x, f.y);
-    const bb = billboard(shown, fx, h, fy, sheet.w, sheet.h, t.foot);
+    const bb = billboard(shown, fx, h, fy, sheet.w, sheet.h, t.foot, t.size);
     if (!bb) return;
     list.push({ type: 'follower', slot, f, sheet, lead, bb, at: [fx, h, fy] });
   }
@@ -611,7 +735,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
   function followTrail(slot, s, here) {
     const lead = leads.get(slot);
     let f = followers.get(slot);
-    if (!lead || !s || !here || followerHidden(s)) {
+    if (!lead || !s || !here || s.battling || followerHidden(s)) {
       if (f) f.last = null;
       if (f && (!s || s.hidden || !here)) followers.delete(slot);
       return;
@@ -671,7 +795,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
     const now = performance.now();
     const key = dsMapKey(latest);
     tryMenu([...tracks].map(([slot, tr]) => {
-      const s = standIn(tr.sample(now), tr, null, !!tg.battles[slot]);
+      const s = standIn(tr.sample(now), tr, null, !!tg.battles[slot], now);
       return { slot, s, here: !!s && !s.hidden && s.fam === t.fam && s.map === key };
     }));
   }
@@ -783,7 +907,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
       let best = null;
       for (let f = 0; f <= 9; f++) {
         for (let dx = -2; dx <= 2; dx++) {
-          const bb = billboard(shown, me.x, me.h, me.y, sheet.w, sheet.h, f);
+          const bb = billboard(shown, me.x, me.h, me.y, sheet.w, sheet.h, f, t.size);
           const r = bb ? measureTint(pic, sheet.frames[fi], Math.round(bb.x) + dx, Math.round(bb.y)) : null;
           if (!r) continue;
           if (dx === 0) foot.push([f, Math.round(r.err * 10) / 10]);
@@ -807,7 +931,7 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
         const near = med === null ? null : fit.reduce((a, b) => (Math.abs(b[1] - med) < Math.abs(a[1] - med) ? b : a));
         depth = { pixels: ds.length, median: med, wbuffer: depthNow.wbuffer, toward: near?.[0] ?? null, fit: fit.filter(([k]) => k % 2 === 0 || k === near?.[0]) };
       }
-      return { game: t.id, me, frame: fi, foot, best, depth, table: { foot: t.foot, toward: t.toward } };
+      return { game: t.id, me, frame: fi, foot, best, depth, table: { foot: t.foot, toward: t.toward, now: toward } };
     },
     trace(on) {
       if (on === true) trace = [];
@@ -820,10 +944,10 @@ function worldDs(host, t, gfx, saveLocation = () => null) {
       const now = performance.now();
       const me = dsPlayer(t, latest);
       return {
-        supported: true, game: t.id, gen: 4, trust: { state: trust.state, samples: trust.samples, last: checkLast }, enabled: cfg.enabled, follow: cfg.follow, lead: cfg.lead, drawable: dsDrawable(shown), perFrame: !!watched?.bytes,
+        supported: true, game: t.id, gen: t.gen, trust: { state: trust.state, samples: trust.samples, last: checkLast }, enabled: cfg.enabled, follow: cfg.follow, lead: cfg.lead, drawable: dsDrawable(shown), perFrame: !!watched?.bytes,
         local: me, ownFollower: latest?.follow?.active ? { tx: latest.follow.x >> 4, ty: latest.follow.z >> 4 } : null, shownLocal: dsPlayer(t, shown), map: latest ? dsMapKey(latest) : null, field: latest ? { field: latest.field, task: latest.task, running: latest.running, parent: latest.parent, child: latest.child, fc: latest.fc } : null,
         awayLog, lastA, aPress: { held: aPress.held, at: aPress.at, direct: aPress.direct }, ptr, watching: watched ? { ranges: watched.ranges.length, total: watched.total, bytes: !!watched.bytes } : null,
-        followerKind: gfx.followers?.kind || null, drawn: drawnDebug, tint, tintErr, ...ui.debug(),
+        followerKind: gfx.followers?.kind || null, drawn: drawnDebug, tint, lift, tintErr, door: door && { step: door.step, map: door.map, seen: !!door.seen }, scene: scene && { left: scene.left, windows: scene.windows?.rects || [] }, event: latest?.event, ...ui.debug(),
         depth: depthNow ? { wbuffer: depthNow.wbuffer, rects: depthNow.rects.map((r) => [r.x, r.y, r.w, r.h]), hidden: depthCost.hidden, msPerPicture: depthCost.n ? Math.round((depthCost.ms / depthCost.n) * 1000) / 1000 : null } : null,
         together: tgDrawn,
         followers: Object.fromEntries(Object.entries(drawnDebug).filter(([k]) => k.startsWith('f:')).map(([k, v]) => [k.slice(2), v])),

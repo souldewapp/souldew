@@ -61,6 +61,7 @@ import { acceptStream, refuse } from './lib/wsstream.mjs';
 import { overlaySnapshot, TEST_SPECIES, currentRunId } from '../shared/overlay.mjs';
 import { startPokelinkBridge, pokelinkPlayers, POKELINK_PORT } from './lib/pokelink.mjs';
 import { romDataFor } from './lib/romloc.mjs';
+import { areaMapFor, stateInput } from './lib/areamap.mjs';
 import { createStreamHub, streamSettings, streamMigration } from './lib/streamapi.mjs';
 import { COFFEE_CORNERS } from '../shared/coffee.mjs';
 import { LINKS } from '../shared/links.mjs';
@@ -137,6 +138,29 @@ function discordWebhookFor(runId) {
 
 /** A souldew+ skin / launch animation id as the catalog writes them – anything else is no choice at all. */
 const validSkinId = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(v) ? v : null);
+
+/**
+ * The game file behind the /api/… URL the emulator loads, as server/lib/romloc.mjs and areamap.mjs take it: { file } (a
+ * run's file, a library ROM), { lib } (a library ROM inside a .zip) or { patched } – unpacked and patched in their
+ * workers, never on this thread.
+ */
+function romSource(raw) {
+  const src = new URL(String(raw || ''), 'http://local');
+  const run = src.pathname.match(/^\/api\/runs\/([a-f0-9]{8})\/file$/);
+  if (run) {
+    const file = runPath(run[1], src.searchParams.get('name') || '');
+    if (!file) throw httpError(400, 'bad name', 'badRequest');
+    return { file };
+  }
+  if (src.pathname === '/api/library/rom') {
+    const id = src.searchParams.get('id');
+    const config = loadConfig();
+    const { abs, entry } = resolveId(id, config);
+    return entry ? { lib: { id, config } } : { file: abs };
+  }
+  if (src.pathname === '/api/library/patched') return { patched: { romId: src.searchParams.get('romId'), patchId: src.searchParams.get('patchId'), config: loadConfig() } };
+  throw httpError(400, 'bad src', 'badRequest');
+}
 
 function send(res, status, body, headers = {}) {
   const isBuf = Buffer.isBuffer(body) || body instanceof Uint8Array;
@@ -1479,27 +1503,14 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
   // file, a library ROM – zipped ones unpacked –, or a patched ROM). { data: null } = no location data for this game.
   // The scan runs in a worker thread (server/lib/romloc.mjs): a big ROM takes seconds the first time, and every other
   // request is answered meanwhile – the play view fills in what depends on it once it arrives.
-  route('GET', /^\/api\/rom\/locations$/, (req, m, url) => {
-    const src = new URL(url.searchParams.get('src') || '', 'http://local');
-    const env = { sharedDir: SHARED_DIR, cacheDir: CACHE_DIR };
-    const run = src.pathname.match(/^\/api\/runs\/([a-f0-9]{8})\/file$/);
-    if (run) {
-      const file = runPath(run[1], src.searchParams.get('name') || '');
-      if (!file) throw httpError(400, 'bad name', 'badRequest');
-      return romDataFor({ file }, env);
-    }
-    if (src.pathname === '/api/library/rom') {
-      const id = src.searchParams.get('id');
-      const config = loadConfig();
-      const { abs, entry } = resolveId(id, config);
-      // (an entry inside a .zip is unpacked in the worker too)
-      return entry ? romDataFor({ lib: { id, config } }, env) : romDataFor({ file: abs }, env);
-    }
-    if (src.pathname === '/api/library/patched') {
-      // (patched in the worker too – a hack's detail view never patches or hashes a ROM on this thread)
-      return romDataFor({ patched: { romId: src.searchParams.get('romId'), patchId: src.searchParams.get('patchId'), config: loadConfig() } }, env);
-    }
-    throw httpError(400, 'bad src', 'badRequest');
+  route('GET', /^\/api\/rom\/locations$/, (req, m, url) => romDataFor(romSource(url.searchParams.get('src')), { sharedDir: SHARED_DIR, cacheDir: CACHE_DIR }));
+
+  // The area map (web/views/areamap.mjs): the maps of the same file, and how far the player gets on them. The pictures
+  // are answered below, next to the other files. { data: null } = no maps for this game (server/lib/areamap.mjs).
+  route('GET', /^\/api\/rom\/areamap$/, async (req, m, url) => ({ data: await areaMapFor(romSource(url.searchParams.get('src')), { what: 'index' }, { cacheDir: CACHE_DIR }) }));
+  route('POST', /^\/api\/rom\/areamap$/, async (req) => {
+    const body = await readBody(req);
+    return { data: await areaMapFor(romSource(body.src), { what: 'state', input: stateInput(body) }, { cacheDir: CACHE_DIR }) };
   });
 
   // ---- ROM inspection & run building ----------------------------------------------
@@ -2566,6 +2577,13 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
         if (path.startsWith('/api/saves/state')) {
           const handled = await handleStates(req, res, path, url);
           if (handled !== false) return handled;
+        }
+        // (a map drawn from the player's own game: the url carries the file it was drawn from, web/lib/areamap.mjs)
+        if (path === '/api/rom/areamap/picture' && req.method === 'GET') {
+          const zone = url.searchParams.get('zone');
+          if (zone !== 'region' && !/^\d{1,4}$/.test(zone || '')) throw httpError(400, 'bad zone', 'badRequest');
+          const buf = await areaMapFor(romSource(url.searchParams.get('src')), zone === 'region' ? { what: 'region' } : { what: 'picture', zone: Number(zone) }, { cacheDir: CACHE_DIR });
+          return send(res, 200, buf, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' });
         }
         if (path === '/api/library/rom' && req.method === 'GET') {
           return send(res, 200, Buffer.from(loadFile(url.searchParams.get('id'), loadConfig())));

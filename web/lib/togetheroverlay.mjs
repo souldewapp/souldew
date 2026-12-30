@@ -18,15 +18,24 @@ export const emptyTogether = () => ({ battles: {}, pops: [], tombs: [], ping: nu
  * A partner in a battle sends "hidden" (they left the overworld) – drawn on at the last place they stood, still,
  * facing the way they faced. `s`: the sampled state; `tr`: their Track; `conv`: into the local frame. → the state
  * to draw (marked `battling`) or `s` as it was.
+ * With `now` they also stay for AWAY_MS without a battle known: that they fight is read a moment after they left the
+ * overworld and no longer while they come back to it – in between they blinked away, as in a menu or a door.
  */
-export function standIn(s, tr, conv, battling) {
-  if (!battling || !s?.hidden || !tr?.buf?.length) return s;
+export const AWAY_MS = 30000;
+export function standIn(s, tr, conv, battling, now = null) {
+  if (!s?.hidden || !tr?.buf?.length) return s;
+  if (battling && now !== null) tr.foughtAt = now;
+  const stays = now !== null && Number.isFinite(tr.awaySince) && now - Math.max(tr.awaySince, tr.foughtAt ?? -Infinity) < AWAY_MS;
+  if (!battling && !stays) return s;
+  // (the last place before they left: a newer one – out of the door already – isn't due yet)
   let last = null;
-  for (let i = tr.buf.length - 1; i >= 0; i--) if (!tr.buf[i].hidden) { last = tr.buf[i]; break; }
+  for (let i = tr.buf.length - 1; i >= 0; i--) if (!tr.buf[i].hidden && !(tr.buf[i].t > s.t)) { last = tr.buf[i]; break; }
+  last ||= tr.stand;
   if (!last) return s;
-  if (!conv) return { ...last, moving: false, battling: true };
+  const still = { moving: false, ...(battling ? { battling: true } : {}) };
+  if (!conv) return { ...last, ...still };
   const p = conv(last);
-  return p ? { ...last, x: p.x, y: p.y, local: true, moving: false, battling: true } : s;
+  return p ? { ...last, x: p.x, y: p.y, local: true, ...still } : s;
 }
 
 /** The overlay's half: one per player page. `t`: the world table (screen, anchor, fam). */

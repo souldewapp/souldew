@@ -49,7 +49,7 @@ export function ruleLabel(key) {
     lives: t('hub.rule.lives', 'Lives'), centerLimit: t('hub.rule.centerLimit', 'Pokémon Center visits per badge'), cheats: t('hub.rule.cheats', 'Cheats'),
     linkTrades: t('hub.rule.linkTrades', 'Link trades'), linkBattles: t('hub.rule.linkBattles', 'Link battles'), missedDupes: t('hub.rule.missedDupes', 'Missed encounters count for dupes'),
     failKillsPair: t('hub.rule.failKillsPair', 'A failed encounter ends the pair'), livesPool: t('hub.rule.livesPool', 'Lives pool'), cheatSet: t('hub.rule.cheatSet', 'Allowed cheats'),
-    typeHelp: t('hub.rule.typeHelp', 'Type help'), autoDeath: t('hub.rule.autoDeath', 'Deaths found automatically'), startAtBalls: t('hub.rule.startAtBalls', 'Count from the first Poké Balls'),
+    typeHelp: t('hub.rule.typeHelp', 'Type help'), autoDeath: t('hub.rule.autoDeath', 'Deaths found automatically'), autoBox: t('rules.sumAutoBox', 'Dead Pokémon into the PC'), startAtBalls: t('hub.rule.startAtBalls', 'Count from the first Poké Balls'),
     clock: t('hub.rule.clock', 'Run clock'), raids: t('hub.rule.raids', 'Raids'), itemGifts: t('hub.rule.itemGifts', 'Item gifts'), saveImports: t('hub.rule.saveImports', 'Save imports'),
     linkWagers: t('hub.rule.linkWagers', 'Wagers'), linkWagerCap: t('hub.rule.linkWagerCap', 'Wager cap'), linkBattleDeaths: t('hub.rule.linkBattleDeaths', 'Link battle deaths count'),
     raidDeaths: t('hub.rule.raidDeaths', 'Raid deaths count'), autoAssign: t('hub.rule.autoAssign', 'Pairs linked automatically'),

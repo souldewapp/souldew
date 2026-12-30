@@ -88,6 +88,8 @@ export class SharedWorld {
 
   /** Changes from the play view (names, colours, the switch, what the link rules allow right now). */
   update(patch) {
+    // (switched off: said once, so nobody's map keeps showing where I stood – hidden alone could be a battle)
+    if (this.enabled && patch.enabled === false) this.sync?.sendWorld({ t: 'bye' }, { relay: true });
     Object.assign(this, patch);
     this.configured = new WeakSet();
     this._configure();
@@ -246,8 +248,9 @@ export class SharedWorld {
     // was dropped – the gaps were 66 or 133 ms at random, and the partners' delay jumped between them)
     if (s && diff && now < this.beat - SEND.minMs * 0.25) return;
     // standing hidden (a battle, a menu screen): one message says so, then quiet but for the heartbeat
-    // (who follows me and my map's size: when they change, and with the heartbeat for whoever came later)
-    const ext = packExt({ follower: this.gameLead || this.lead || null, size: this.size });
+    // (who follows me, my map's size and – off the overworld – where I stood: when they change, and with the heartbeat
+    // for whoever came later)
+    const ext = packExt({ follower: this.gameLead || this.lead || null, size: this.size, stand: st.hidden ? this.shown?.st : null });
     const ek = JSON.stringify(ext);
     const extDue = ek !== this.extKey || now - this.extAt >= SEND.idleMs;
     const at = now - age; // (the moment the game showed this state)
@@ -333,7 +336,7 @@ export function worldWhyText(why, names = []) {
   const one = names.length === 1 ? names[0] : '';
   return {
     ctr: t('world.whyCtr', 'Not in the 3DS games yet.'),
-    gen5: t('world.whyGen5', 'Not in the Gen 5 games yet (Black, White, Black 2, White 2).'),
+    gen5: t('world.whyGen5', 'Not in Black and White yet (Black 2 and White 2 have it).'),
     game: t('world.whyGame', 'Not available for this game yet.'),
     language: t('world.whyLanguage', 'Needs the English (US) version of this game – other languages keep their memory elsewhere.'),
     hack: t('world.whyHack', 'Not available for this ROM hack.'),

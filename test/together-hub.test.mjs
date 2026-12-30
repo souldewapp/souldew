@@ -219,6 +219,13 @@ test('overlay: a partner in a battle stands where it began; the art; the arrow f
   assert.deepEqual([s.x, s.y, s.moving, s.battling], [80, 32, false, true]);
   assert.equal(O.standIn(hidden, tr, () => null, true), hidden, 'another map: nothing');
   assert.equal(O.standIn(hidden, { buf: [hidden] }, null, true), hidden);
+  // the moment between leaving the overworld and the battle being known, and the way back: they stay (no ⚔) – not for ever
+  const away = { ...tr, awaySince: 1000 };
+  const h = O.standIn(hidden, away, null, false, 1500);
+  assert.deepEqual([h.x, h.moving, h.battling], [80, false, undefined]);
+  assert.equal(O.standIn(hidden, away, null, false, 1000 + O.AWAY_MS), hidden);
+  assert.equal(O.standIn(hidden, away, null, true, 500000).battling, true, 'a battle however long');
+  assert.equal(O.standIn(hidden, away, null, false, 503000).x, 80, '… and until they are back from it');
   // the art: every row of a mask as long as the first
   for (const [name, rows] of Object.entries({ ...A.TOGETHER_ART, tomb: A.TOMB_ROWS, ...A.ARROWS })) assert.ok(rows.every((r) => r.length === rows[0].length), name);
   assert.deepEqual(A.TOMB_SIZE, [11, 11]);

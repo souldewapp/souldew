@@ -2964,7 +2964,23 @@
     "monsOffsetFromPtr": "0x53610",
     "source": "NDS-Ironmon-Tracker playerBattleBase (community, unverified)"
    },
-   "verified": "community only; no decomp/symbols for Gen 5 – runtime-checked by the ROM matrix in the US/EU cart: team, place, battle, catch, level cap (docs/TESTED_GAMES.md)"
+   "verified": "community only; no decomp/symbols for Gen 5 – runtime-checked by the ROM matrix in the US/EU cart: team, place, battle, catch, level cap (docs/TESTED_GAMES.md)",
+   "world": {
+    "family": "b2w2",
+    "gameSystem": "0x0223B280",
+    "g3dGlb": "0x02143A0C",
+    "billboardFoot": 1.5,
+    "billboardSize": 0.9,
+    "billboardDepth": 14,
+    "mmodel": "a/0/4/8",
+    "sprites": {
+     "walk": [209, 218],
+     "bike": [210, 219],
+     "surf": [211, 220]
+    },
+    "icons": "a/0/0/7",
+    "source": "not tested in the running game: White 2’s addresses − 0x40, like every other address of the two games here; the self-check (shared/worldcheck.mjs) draws nobody until they agree with the game. The files are the same as in White 2."
+   }
   },
   {
    "id": "white2_us",
@@ -3018,7 +3034,24 @@
     "monsOffsetFromPtr": "0x53610",
     "source": "NDS-Ironmon-Tracker playerBattleBase (community, unverified)"
    },
-   "verified": "community only; no decomp/symbols for Gen 5 – runtime-checked by the ROM matrix in the US/EU cart: team, place, battle, catch, level cap (docs/TESTED_GAMES.md)"
+   "verified": "community only; no decomp/symbols for Gen 5 – runtime-checked by the ROM matrix in the US/EU cart: team, place, battle, catch, level cap (docs/TESTED_GAMES.md)",
+   "world": {
+    "family": "b2w2",
+    "gameSystem": "0x0223B2C0",
+    "warpEvent": "0x0217D319",
+    "g3dGlb": "0x02143A4C",
+    "billboardFoot": 1.5,
+    "billboardSize": 0.9,
+    "billboardDepth": 14,
+    "mmodel": "a/0/4/8",
+    "sprites": {
+     "walk": [209, 218],
+     "bike": [210, 219],
+     "surf": [211, 220]
+    },
+    "icons": "a/0/0/7",
+    "source": "measured in the running game (US/Europe cart, 30 Dec 2026), no decomp or symbols for Gen 5: the game system (made once at boot) names the running field (+0x20, 0 in a battle), the event holding the player (+0x18, 0: free to walk) and the game data (+0x1C); NNS_G3dGlb by its magic 0x17101610 (projMtx at +8, cameraMtx at +0x4C, as in Gen 4). sprites: the members of a/0/4/8 the game’s own table a/0/4/7 gives for the player’s looks 231–233 (boy: on foot, bike, surfing) and 240–242 (girl)."
+   }
   },
   {
    "id": "xy",

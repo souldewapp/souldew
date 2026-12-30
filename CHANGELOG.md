@@ -2,6 +2,51 @@
 
 `npm run release` takes the release notes from the section of the version being released.
 
+## Unreleased
+
+- **A map of the areas (Black 2 and White 2):** "Map" in the sidebar (or the map button on the place sign) shows the
+  maps of your own game, drawn from your ROM – towns, routes, caves and houses, randomized games too. It opens where you
+  stand and keeps you in the middle while you walk, up to the edge of the map; zoom, drag, pick any other place from the list, or look at the whole region. Red pins are items
+  still lying there, green ones areas whose encounter is still open – which item it is stays a secret. The filter shows
+  everything, only what you can reach right now, or only what you can't reach yet: souldew works that out from the maps,
+  the story and your HMs.
+- **A small map next to the game:** "Small map here" under the place sign opens it right beside the picture. It follows
+  you, zooms and drags like the big one, and stays open for the next time. During a battle it hides by itself.
+- **Your partners on the map:** in a run together everyone shows up on the map in their own colour, with their name, on
+  the small map, the big one and the whole region – while they have "Show partners in my game" on. In a battle they stay
+  where they stood. A switch on the map hides them.
+- **Click a house to look inside:** on either map a house, a cave or a gate opens its own map, and its door leads out
+  again. A partner in there shows up at the door; everyone is named under the map with their place – a click takes you to them.
+  Every map indoors is named after what it is (Pokémon Center, Gym, House 2 …), and a house shows nothing but the house.
+- **Clouds over what's still closed:** places you can't get to yet lie under clouds and have no name in the list. One
+  switch takes the clouds off. Houses have none.
+- **Wild Pokémon of an area:** every Pokémon you meet in an area is remembered with its levels and shown under the map;
+  the others stay "?".
+- **Auto-box:** when a partner's Pokémon dies, your linked one goes into the PC by itself – as soon as you're out of
+  battles and menus, and never your last Pokémon that can fight. A rule of the run for everyone, set by the host
+  (Rules › Automatic, on by default). So far in White 2 (US/Europe) with the fast player; for a player whose souldew or
+  game can't do it, nothing happens.
+- **See each other in Black 2 and White 2:** "Show partners in my game" now works there too – your partners walk through
+  your game with their name and their Pokémon behind them, outdoors and in houses; walk up and press A for the menu. For
+  the English versions; tried in White 2, not yet in Black 2. Everyone needs this version of souldew.
+- **Missed encounters know their area in Black/White and Black 2/White 2:** the question after a wild Pokémon got away
+  now has the area of the battle chosen already – also where nobody has caught anything yet. Until now it had to be typed
+  in there, and two players typing "Route 20" got two areas that never linked.
+- **Partners stand still in fast-forward (DS games):** while you ran at high speed, partners who stood somewhere slid
+  over the ground with the picture. They stay on their spot now.
+- **Partners stay when you walk into the next area (Black 2 and White 2):** a few seconds after you walked from a town
+  onto a route without a door in between, all partners and Pokémon were gone until the next door or battle.
+- **… and through a door:** partners and Pokémon vanished for about three seconds from the step into the door on. They
+  stay as long as the old place is in the picture and are there as soon as the new one is.
+- **Partners stay in talks and scenes (Black 2 and White 2):** while you talk to somebody or a scene of the game plays,
+  your partners and the Pokémon stay where they are – behind the text windows, and gone when the picture fades.
+- **Auto-box takes your own dead, too:** a Pokémon of yours that fell goes into the PC after the battle, not only the one
+  linked to it.
+- **Partners in a battle stay in sight:** they stand where the battle began from its first moment until they are back,
+  however long it takes – also for someone who arrives only then.
+- **Partners no longer stay invisible** in the DS games after the picture was away for a moment (only their names came
+  back).
+
 ## 3.3.3
 
 - **Snow and a Christmas theme:** until 6 January, snow falls gently over souldew – never while a game is running,

@@ -35,6 +35,9 @@ export const DEFAULT_RULES = {
   failKillsPair: true,
   autoAssign: true,
   autoDeath: true,
+  // a Pokémon died: it and the ones linked to it go into the PC by themselves (shared/live/autobox.mjs) – in every
+  // player's game that can; an app from before it, or another game, does nothing with this rule
+  autoBox: true,
   sounds: true,
   cheats: false, // the play screen's cheats (items into the bag, money) – off until the run allows them; every use goes to the log
   // which of them (cheatGroups): 'all', or the groups allowed, comma-separated – the host's in a SoulLink. null: a run
@@ -148,7 +151,7 @@ export const NUZLOCKE_RULES = { ...CLASSIC, autoAssign: true, sounds: true };
 export const TOGETHER_RULE_KEYS = ['linkTrades', 'linkBattles', 'linkWagers', 'linkWagerCap', 'raids', 'itemGifts', 'cheats', 'cheatSet', 'typeHelp', 'clock'];
 export const TOGETHER_FIXED = {
   typeClause: 'off', dupes: 'off', missedDupes: false, shinyClause: false, gifts: 'free', giftsCount: false, levelCaps: false, hardCap: false,
-  failKillsPair: false, autoAssign: false, autoDeath: false, lives: 0, livesPool: 'shared', startAtBalls: false,
+  failKillsPair: false, autoAssign: false, autoDeath: false, autoBox: false, lives: 0, livesPool: 'shared', startAtBalls: false,
   // a link battle or a raid is just for fun: nothing that goes down there "dies" – nothing ever does in this mode
   linkBattleDeaths: false, raidDeaths: false,
   // the save is the player's own library save (shared/playtogether.mjs › save model): importing one is done in the

@@ -439,6 +439,8 @@ export function SoulLinkAuto({ value: r, onChange, players: n = 2, solo = false,
       hint=${t('rules.autoAssignHint', 'Based on where they were caught. Unclear cases land in the inbox.')} />
     ${!solo && html`<${RuleCheck} checked=${r.autoDeath} onChange=${(v) => set({ autoDeath: v })} disabled=${disabled}
       label=${n > 2 ? t('rules.autoDeathGroup', 'A linked Pokémon that faints (live) kills its whole group automatically') : t('rules.autoDeath', 'A linked Pokémon that faints (live) kills the pair automatically')} />`}
+    ${!solo && html`<${RuleCheck} checked=${r.autoBox} onChange=${(v) => set({ autoBox: v })} disabled=${disabled} label=${t('rules.autoBox', 'Put dead Pokémon and those linked to them into the PC')}
+      hint=${t('rules.autoBoxHint', 'As soon as the player is out of battles and menus – never their last Pokémon that can fight. Works in White 2 (US/Europe) with the fast player so far; in other games and older versions of souldew nothing happens.')} />`}
   </div>`;
 }
 

@@ -32,7 +32,7 @@ export const KINDS = ['walk', 'mach', 'acro', 'bike', 'surf', 'dive', 'fieldmove
  * Blue and Yellow; Gold, Silver and Crystal – Gold/Silver maps go out with Crystal's numbers, shared/worldgb.mjs; Diamond,
  * Pearl and Platinum; HeartGold and SoulSilver – shared/worldds.mjs).
  */
-export const FAMILIES = { rs: 1, e: 2, frlg: 3, rby: 11, gsc: 13, dppt: 21, hgss: 22 };
+export const FAMILIES = { rs: 1, e: 2, frlg: 3, rby: 11, gsc: 13, dppt: 21, hgss: 22, b2w2: 23 };
 
 // GBA key bits (KEYINPUT / gMain.heldKeys)
 export const GBA_KEY = { A: 1, B: 2, SELECT: 4, START: 8, RIGHT: 16, LEFT: 32, UP: 64, DOWN: 128, R: 256, L: 512 };
@@ -459,6 +459,8 @@ export class OverworldLearner {
  * sent when it changed and with the heartbeat (packExt), so ~0 bytes while walking:
  *   f: [species (National Dex), flags (bit 0 shiny, bits 1–5 the form: Unown's letter)] – the Pokémon following them,
  *      0 = none (no lead that can walk, or an egg-only team);
+ *   s: [map, x, y, facing/kind/gender flags, h?] – only while hidden: where they stood last, for whoever comes while they
+ *      are in a battle and never saw them walk there (older builds skip it);
  *   z: [w, h] – the size of their map in tiles (a partner on a connected map north or west of yours is placed by it).
  * `h` (optional, the DS: Gen 4 has heights – stairs, slopes, bridges): the 10th element, world units; a 0 stands in
  * for a missing ext before it. Builds without the DS overlay never read past the ext.
@@ -469,7 +471,7 @@ export function packState(st, seq, t, ext = null) {
     ? [WIRE_V, seq >>> 0, Math.round(t), st?.fam || 0, 0, 0, 0, 1 << 9]
     : [WIRE_V, seq >>> 0, Math.round(t), st.fam | 0, st.map | 0, Math.round(st.x), Math.round(st.y),
       (st.facing & 7) | (Math.max(0, KINDS.indexOf(st.kind)) << 3) | ((st.gender & 1) << 7) | (st.run ? 1 << 8 : 0) | ((st.elev & 15) << 10)];
-  if (ext && (ext.f !== undefined || ext.z)) base.push(ext);
+  if (ext && (ext.f !== undefined || ext.z || ext.s)) base.push(ext);
   // the DS field's height (world units: stairs, slopes, bridges) as a 10th element – after the ext or a 0 in its place
   if (st && !st.hidden && Number.isFinite(st.h)) {
     if (base.length === 8) base.push(0);
@@ -479,10 +481,14 @@ export function packState(st, seq, t, ext = null) {
 }
 
 /** The ext object for packState from a follower { species, shiny, form } (or null: none) and a map size [w, h]. */
-export function packExt({ follower, size } = {}) {
+export function packExt({ follower, size, stand } = {}) {
   const ext = {};
   if (follower !== undefined) ext.f = follower && follower.species > 0 ? [follower.species | 0, (follower.shiny ? 1 : 0) | ((follower.form & 31) << 1)] : 0;
   if (size && size[0] > 0 && size[1] > 0) ext.z = [size[0] | 0, size[1] | 0];
+  if (stand && !stand.hidden && Number.isFinite(stand.x)) {
+    const w = packState(stand, 0, 0);
+    ext.s = [w[4], w[5], w[6], w[7], ...(w.length > 9 ? [w[9]] : [])];
+  }
   return ext;
 }
 
@@ -503,7 +509,11 @@ export function unpackState(a) {
   const [, seq, t, fam, map, x, y, flags] = a;
   if (Math.abs(x) > 0x8000 || Math.abs(y) > 0x8000 || map < 0 || map > 0xffff) return null;
   const ext = a.length > 8 ? unpackExt(a[8]) : null;
-  if (flags & (1 << 9)) return { seq, t, fam, hidden: true, ...(ext ? { ext } : {}) };
+  if (flags & (1 << 9)) {
+    const s = a[8]?.s;
+    const stand = Array.isArray(s) && s.length >= 4 ? unpackState([WIRE_V, seq, t, fam, s[0], s[1], s[2], s[3], 0, s[4]]) : null;
+    return { seq, t, fam, hidden: true, ...(ext ? { ext } : {}), ...(stand && !stand.hidden ? { stand } : {}) };
+  }
   const facing = flags & 7;
   const h = a.length > 9 && Number.isFinite(a[9]) && Math.abs(a[9]) <= 0x8000 ? a[9] : undefined;
   return { seq, t, fam, map, x, y, facing: facing >= 1 && facing <= 4 ? facing : DIR.S, kind: KINDS[(flags >> 3) & 15] || 'walk', gender: (flags >> 7) & 1, run: !!(flags & (1 << 8)), elev: (flags >> 10) & 15, hidden: false, ...(h !== undefined ? { h } : {}), ...(ext ? { ext } : {}) };
@@ -665,6 +675,8 @@ export class Track {
     this.seenAt = 0;
     this.speeds = new Map(); // `kind:run` → px per ms, measured while walking
     this.busy = false; // walking at the last sample (the delay changes only gently then)
+    this.stand = null; // where they stood when they left the overworld, as they say (nobody here saw them there)
+    this.awaySince = null; // since when they are off the overworld (our clock)
   }
 
   /** A state from the network, `now` on our clock. Old or repeated ones (out of order) are dropped. */
@@ -689,6 +701,14 @@ export class Track {
         if (this.gaps.length > 20) this.gaps.shift();
       }
       this._learn(this.buf[this.buf.length - 2], last, st);
+    }
+    if (!st.hidden) this.stand = this.awaySince = null;
+    else {
+      this.awaySince ??= now;
+      if (st.stand) this.stand = st.stand;
+      // (off the overworld – a battle – only the first and the newest of these states say anything; kept all, a heartbeat
+      // a second pushed the place they stand at out after a minute, and they were gone in the middle of a long battle)
+      if (last?.hidden && this.buf[this.buf.length - 2]?.hidden) this.buf.pop();
     }
     this.buf.push(st);
     if (this.buf.length > 64) this.buf.shift();

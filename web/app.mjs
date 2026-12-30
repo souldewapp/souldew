@@ -21,6 +21,7 @@ import { RpsCards } from './views/rps.mjs';
 import { attachRaid, detachRaid, raidFor, raidRules } from './lib/raid.mjs';
 import { RaidCards } from './views/raid.mjs';
 import { attachTogether } from './lib/together.mjs';
+import { attachMates } from './lib/areamap.mjs';
 import { TogetherCards } from './views/together.mjs';
 import { sessionsIn, outcomeOf, recordResult } from './lib/wager.mjs';
 import { play } from './lib/sound.mjs';
@@ -62,6 +63,7 @@ import { startModeIcons } from './lib/modeicons.mjs';
 import { ModeMoments } from './views/modes.mjs';
 import { IS_MAC, IS_WIN, PLATFORM, shortcut } from './lib/platform.mjs';
 import { TrophiesView, TrophyToasts } from './views/trophies.mjs';
+import { AreaMapView } from './views/areamap.mjs';
 import { syncTrophies, rememberSlots, watchRun, onTrophyUnlock } from './lib/trophies.mjs';
 import { runStarted } from '/shared/trophies.mjs';
 import { FriendsView } from './views/friends.mjs';
@@ -619,6 +621,7 @@ function App() {
     setRunOver(null);
     linkRef.current?.stop();
     linkRef.current = null;
+    attachMates(null);
     setLinkStatus(null);
     if (!runId) return;
     let cancelled = false;
@@ -1008,6 +1011,7 @@ function App() {
     });
     linkRef.current = link;
     attachRps(link, { doc, manifest }); // rock-paper-scissors between the players (lib/worldrps.mjs)
+    attachMates(link); // where the partners are, for the area map (lib/areamap.mjs)
     attachTogether(link, { doc, manifest }); // battles, gifts, catches and deaths, "come to me" (lib/together.mjs)
     linkPlayRef.current?.stop();
     // a link session: the play view shows the local seat (target.link); its end closes it
@@ -1096,6 +1100,7 @@ function App() {
     setLinkPlay(null);
     linkRef.current?.stop();
     linkRef.current = null;
+    attachMates(null);
     setLinkStatus(null);
     if (manifest) pref.set(`sl-autolink-${manifest.id}`, false);
   }, [manifest]);
@@ -1108,6 +1113,7 @@ function App() {
       setLinkPlay(null);
       linkRef.current?.stop();
       linkRef.current = null;
+      attachMates(null);
       setLinkStatus(null);
     };
   }, [runDoc, manifest?.id, me]);
@@ -1211,7 +1217,7 @@ function App() {
     return html`<div class="boot"><div class="boot-screen"></div></div>`;
   }
   const showOnboarding = !!status && !status.config?.onboarded;
-  const View = { library: LibraryView, soullink: SoulLinkView, nuzlocke: NuzlockeView, play: PlayView, link: LinkView, stream: StreamView, trophies: TrophiesView, settings: SettingsView, guide: GuideView, friends: FriendsView, community: CommunityView, profile: ProfileView, plus: PlusView, thanks: ThanksView, handheld: HandheldView }[route.route] || LibraryView;
+  const View = { library: LibraryView, soullink: SoulLinkView, nuzlocke: NuzlockeView, map: AreaMapView, play: PlayView, link: LinkView, stream: StreamView, trophies: TrophiesView, settings: SettingsView, guide: GuideView, friends: FriendsView, community: CommunityView, profile: ProfileView, plus: PlusView, thanks: ThanksView, handheld: HandheldView }[route.route] || LibraryView;
   const names = runDoc ? getPlayers(runDoc, manifest) : null;
   // Fullscreen – the window's (macOS: green button, Windows: F11) or the game's (F): the side rail folds away, the game gets the room
   const [winFs, setWinFs] = useState(false);
@@ -1329,6 +1335,7 @@ function App() {
     // the board's to-do count shows at the section of the open run
     { id: 'soullink', label: t('nav.soullink', 'SoulLink'), icon: 'link', count: manifest && runSection(manifest) === 'soullink' ? warnCount : 0, accent: '#d77fc6' },
     { id: 'nuzlocke', label: t('nav.nuzlocke', 'Nuzlocke'), icon: 'nuzlocke', count: manifest && runMode(manifest) === 'nuzlocke' ? warnCount : 0, accent: '#e8735f' },
+    { id: 'map', label: t('nav.map', 'Map'), icon: 'areamap', accent: '#8fbf6a' },
     { id: 'link', label: t('nav.link', 'Connection'), icon: 'signal', accent: '#6f9bff' },
     // signed in only: the souldew account's friends (green: how many are online; the badge: requests and invites)
     ...(social.signedIn ? [{ id: 'friends', label: t('nav.friends', 'Friends'), icon: 'friends', accent: '#6fb39b', online: social.online, count: social.toAnswer, countHint: t('nav.friendsHint', 'Friend requests and invites') }] : []),

@@ -55,7 +55,7 @@ const VALID = {
   },
   both: {
     missedDupes: bool, shinyClause: bool, failKillsPair: bool, hardCap: bool, cheats: bool, cheatSet, typeHelp: bool, autoAssign: bool,
-    autoDeath: bool, startAtBalls: bool, linkBattleDeaths: bool, raidDeaths: bool, saveImports: bool, deathless: bool, nicknames: bool,
+    autoDeath: bool, autoBox: bool, startAtBalls: bool, linkBattleDeaths: bool, raidDeaths: bool, saveImports: bool, deathless: bool, nicknames: bool,
     noBattleItems: bool, setMode: bool,
     lives: (v) => v === 0 || intIn(LIVES_MIN, LIVES_MAX)(v), livesPool: oneOf('shared', 'player'),
     linkTrades: oneOf('on', 'off'), linkBattles: oneOf('on', 'off'), linkWagers: oneOf('on', 'off'), linkWagerCap: intIn(0, 999999),

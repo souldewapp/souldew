@@ -525,11 +525,11 @@ function world(host, t, rom, dex, { trusted = false } = {}) {
       const conv = conns ? (st) => inLocalFrame(conns, st, sizes.get(slot)) : null;
       const s0 = tr.sample(partT, conv);
       // (a partner in a battle stays where it began, with a ⚔ – their follower is in the battle with them)
-      const s = standIn(s0, tr, conv, !!tg.battles[slot]);
+      const s = standIn(s0, tr, conv, !!tg.battles[slot], partT);
       const at = s && !s.hidden ? snap(slot, s.x, s.y) : null;
       const pos = can && cfg.enabled && s ? screenPos(t, cam, at ? { ...s, x: at[0], y: at[1] } : s) : null;
       list.push({ slot, s, pos });
-      followTrail(slot, s0, conv ? `L${cam?.map}` : s0?.map);
+      followTrail(slot, s, conv ? `L${cam?.map}` : s?.map);
     }
     // (Yellow's own Pikachu already walks behind you there: no second follower)
     const own = cfg.follow && cfg.lead && trust.ok && me && !followerHidden(me) && !gbOwnFollows ? ownFollower.update(`L${cam.map}`, me.x, me.y, me.facing) : null;
@@ -635,7 +635,7 @@ function world(host, t, rom, dex, { trusted = false } = {}) {
   function followTrail(slot, s, key) {
     const lead = leads.get(slot);
     let f = followers.get(slot);
-    if (!lead || !s || s.hidden || s.away || s.fam !== t.fam || followerHidden(s)) {
+    if (!lead || !s || s.hidden || s.away || s.battling || s.fam !== t.fam || followerHidden(s)) {
       if (f) f.last = null;
       if (f && (!s || s.hidden || s.away)) followers.delete(slot);
       return;

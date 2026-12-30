@@ -44,6 +44,7 @@ const WORLD_FAMILY = {
   'pokemon-emerald': 'e', 'pokemon-emerald-de': 'e',
   'pokemon-firered': 'frlg', 'pokemon-leafgreen': 'frlg', 'pokemon-firered-de': 'frlg', 'pokemon-leafgreen-de': 'frlg',
   'pokemon-diamond': 'dppt', 'pokemon-pearl': 'dppt', 'pokemon-platinum': 'dppt', 'pokemon-heartgold': 'hgss', 'pokemon-soulsilver': 'hgss',
+  'pokemon-black-2': 'b2w2', 'pokemon-white-2': 'b2w2',
 };
 
 /**
@@ -107,8 +108,10 @@ export function linkWith(a, b) {
   return { trade: true, battle: true, world, why: null };
 }
 
-/** A DS game in a language without Shared World yet: its game code (CPUF, IPKD …) doesn't end in E (USA). */
-export const dsOtherLanguage = (g) => g?.system === 'nds' && /^[A-Z0-9]{4}$/.test(g.code || '') && g.code[3] !== 'E';
+/** A DS game in a language without Shared World yet: its game code (CPUF, IPKD …) doesn't end in E (USA) – or in O, Gen 5's
+ * English cart for the USA and Europe. */
+export const dsOtherLanguage = (g) => g?.system === 'nds' && /^[A-Z0-9]{4}$/.test(g.code || '') && !dsEnglish(g.code);
+const dsEnglish = (code) => code[3] === 'E' || (code[3] === 'O' && /^IR/.test(code));
 
 /** Every pair of players with what they can do: [{ a, b, ...linkWith }] (slots in order). */
 export function linkPairs(games, slots) {

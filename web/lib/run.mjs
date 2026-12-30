@@ -271,6 +271,44 @@ export function areaForPlace(doc, manifest, gen, here, { create = false } = {}) 
 }
 
 /**
+ * What the "not caught?" question offers: `areas` – the run's areas without `slot`'s encounter –, `places` – the game's
+ * other places (locationChoices) – and `pick`, the one chosen at first: where the battle was (`here`, the place sign's),
+ * else the first open area. That place is always among them, also in a game whose places souldew has no list of: until
+ * someone caught there it is no area yet, and with nothing to choose it had to be typed in by hand – by every player for
+ * themselves, as areas that never linked.
+ */
+export function missedChoices(doc, manifest, gen, slot, here = null) {
+  const areas = openAreas(doc, manifest, slot).filter((a) => a.key !== 'starter');
+  const known = new Set(Object.keys(doc.scan('area:')));
+  const places = locationChoices(manifest, gen).filter((l) => !known.has(`m${gen}-${l.id}`)); // table order = roughly the order you travel
+  const at = here ? areaForPlace(doc, manifest, gen, here) : null;
+  let pick = null;
+  if (at && areas.some((a) => a.key === at)) pick = at;
+  else if (at && !known.has(at) && !profileOf(manifest).curated) {
+    const id = samePlace(gen, here.id);
+    if (!places.some((l) => l.id === id)) places.unshift({ id, name: here.name || locationName(gen, id) });
+    pick = `loc:${id}`;
+  }
+  return { areas, places, pick: pick || areas[0]?.key || (places[0] ? `loc:${places[0].id}` : null) };
+}
+
+/**
+ * What is chosen in the question now: `chosen`, as long as it is still offered. A partner may answer theirs meanwhile –
+ * the place has become an area then ("loc:125" → "m5-125"); an area no longer open gives way to the one picked anew.
+ */
+export function stillChosen(chosen, { areas, places, pick }, gen) {
+  if (chosen === 'new' || areas.some((a) => a.key === chosen) || places.some((l) => `loc:${l.id}` === chosen)) return chosen;
+  const key = String(chosen || '').replace(/^loc:/, `m${gen}-`);
+  return areas.some((a) => a.key === key) ? key : pick;
+}
+
+/** The area with this name, typed by hand (case and spaces aside), or null – so a second "Route 20" isn't made. */
+export function areaNamed(doc, manifest, name) {
+  const n = String(name || '').trim().toLowerCase();
+  return (n && progression(doc, manifest).find((x) => x.kind === 'area' && !x.special && String(x.name || '').trim().toLowerCase() === n)?.key) || null;
+}
+
+/**
  * Every place of the game a missed encounter can be filed under – for games without a curated route list, where
  * an area only exists once someone caught there. The location tables cover a whole generation, so they are cut
  * to the region of this game (FireRed/LeafGreen = Kanto sections, Diamond/Pearl/Platinum = Sinnoh). Gen 1 has
@@ -293,6 +331,13 @@ export function locationChoices(manifest, gen) {
   if (gen === 6) {
     const oras = /^EC[RL]/.test(code);
     return rows(LOC6?.map, (id) => id > 4 && id < 30000 && (oras ? id >= 170 : id < 170));
+  }
+  // Gen 5: the place names of the running ROM itself (souldew has no table of its own) – 1 and 2 are the
+  // Mystery Zone and Faraway Place, the 30000s+ link trades, events and eggs. A name once: Black 2 / White 2 list some places twice.
+  if (gen === 5) {
+    const names = ROM_PLACES?.gen === 5 ? ROM_PLACES.names : [];
+    const seen = new Set();
+    return names.map((n, id) => ({ id, name: n ? locationName(5, id) : '' })).filter((r) => r.id > 2 && r.id < 30000 && r.name && !seen.has(r.name) && seen.add(r.name));
   }
   if (gen === 7) return rows(LOC7?.map, (id) => id > 4 && id < 30000 && samePlace(7, id) === id); // (a place once – SAME_PLACE)
   return [];
@@ -824,6 +869,7 @@ const switchLabels = (n) => ({
   autoAssign: msg('rules.autoAssign', 'Enter new catches automatically'),
   autoDeath: n > 2 ? msg('rules.autoDeathGroup', 'A linked Pokémon that faints (live) kills its whole group automatically')
     : msg('rules.autoDeath', 'A linked Pokémon that faints (live) kills the pair automatically'),
+  autoBox: msg('rules.autoBox', 'Put dead Pokémon and those linked to them into the PC'),
   startAtBalls: msg('rules.balls', 'Nothing counts before your first Poké Balls'),
   linkTrades: msg('rules.linkTrades', 'Trades between us (link)'),
   linkBattles: msg('rules.linkBattles', 'Battles between us (link)'),

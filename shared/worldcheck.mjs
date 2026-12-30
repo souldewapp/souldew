@@ -15,7 +15,7 @@
 // This module has no browser in it (tests: test/worldcheck.test.mjs).
 import { readCamera, readPlayer, readMapView, TILE } from './world.mjs';
 import { gbReadCamera } from './worldgb.mjs';
-import { dsPointers, dsReadFrame, DS_TILE } from './worldds.mjs';
+import { dsPointers, dsReadFrame, dsMapKey, DS_TILE } from './worldds.mjs';
 
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const ok = (b, n) => !!b && b.length >= n;
@@ -80,7 +80,11 @@ export function dsCheck(t, read, saveLoc) {
   // the field runs the 3D engine may not be set up yet: its magic word counts from there on)
   if (!r?.field || !r.running || !r.parent || r.child || !saveLoc) return null;
   if (u32(g, 0) !== G3D_MAGIC) return false;
-  if ((r.map >>> 0) !== (saveLoc.map >>> 0)) return false;
+  // (Black 2 / White 2: the field names the zone it was loaded in and keeps that name while you walk on into the next one
+  // of the same ground – the game data's zone moves on. Compared by the zone alone the check failed five seconds after
+  // every seamless crossing, and everyone was gone until the next door or battle. The tile below still has to fit.)
+  const sameGround = t.gen === 5 && !!t.zones?.[saveLoc.map] && dsMapKey(r) === dsMapKey({ map: saveLoc.map, matrix: t.zones[saveLoc.map] });
+  if ((r.map >>> 0) !== (saveLoc.map >>> 0) && !sameGround) return false;
   const p = r.player;
   if (p.facing < 0 || p.facing > 3) return false;
   // standing on a tile's centre: the MapObject's grid tile is the save's – while walking only the map counts

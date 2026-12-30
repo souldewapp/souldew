@@ -552,7 +552,10 @@ GBA-PK's approach injects NPC objects into game RAM per ROM revision, which brea
 | HeartGold / SoulSilver (US) | **Works** (HeartGold tested 19 Nov 2026, 2 players; SoulSilver has the same addresses – xMAP – untested): as Platinum, outdoors with the perspective camera, lit like the field (evening, night, caves), followers are the game's own overworld Pokémon |
 | Diamond / Pearl (US) | **Works** (tested 6 Dec 2026, Pearl ↔ Diamond, Pearl ↔ Pearl and Pearl ↔ Platinum, 2 players, Route 201): partners drawn into the 3D field with their own sprite from the ROM (`hero`/`heroine`), names, followers (party icons), A → menu, Wave; the self-check passes in both games. Addresses and offsets: "Gen 4 (DS)" below. Pearl ↔ Platinum: see there |
 | Gen 4 in other languages | Greyed: "Needs the English (US) version of this game" (the same maps, not the same RAM) |
-| Gen 5 | Greyed: "Not in the Gen 5 games yet" – dropped for now, see the feasibility notes below |
+| White 2 (US/EU) | **Works** (tested 30 Dec 2026, 2 players side by side: outdoors, on stairs, in a house): partners drawn into the 3D field with their own overworld sprite from the ROM, names, followers (party icons), A → menu – see "Black 2 / White 2" below |
+| Black 2 (US/EU) | White 2's table 0x40 lower, as the rest of its RAM – **not run here**; drawn only once the self-check passed |
+| Black 2 / White 2 in other languages | Greyed: "Needs the English (US) version of this game" |
+| Black / White | Greyed: "Not in Black and White yet" – no table |
 | 3DS | Greyed: "Not in the 3DS games yet" – see the feasibility notes below |
 
 ### How it works
@@ -728,6 +731,33 @@ to B, the menu opens and B sees the wave. With B gone, A's switch stays, greyed:
    `heldKeysRaw` or the fast player's input), and no script started by the game within 110 ms. In HeartGold/SoulSilver
    your own Pokémon on that tile wins: the game talks to it, the partner waits (as Yellow's Pikachu does in Gen 1).
 
+
+### Black 2 / White 2
+
+The same overlay with another reader (`shared/worldds.mjs`, the `ds5…` functions; `addresses.json` › `world` of
+`white2_us` and `black2_us`, Black 2 0x40 lower throughout). There is no symbol map: the addresses were found and checked
+in the running White 2 (US).
+
+- **Where things are:** the game system (0x0223B2C0) points to the game data and, at +0x20, to the field – 0 in a battle
+  or a menu screen, so nothing is drawn there. The player's object gives position, facing and what they do (walk, bike,
+  surf, and boy or girl, from the number of its look). The camera and the projection are `NNS_G3dGlb`'s, as in Gen 4.
+- **The self-check** compares the field's zone and the player's tile with the place in the game data.
+- **Which reading a picture shows:** the one of three frames before (measured while walking), counted by the pictures'
+  frame numbers (`DisplayedByFrame`) – no counter of the game's is needed, and a slow computer that shows only every other
+  frame gets it right too. In houses a second camera takes turns with the field's: the one with the player near the
+  middle is the field's. The sprites have a projection of their own that brings them nearer (`P[14]`): undone, else the
+  depth jumps.
+- **Sprites:** 32×32 at 0.9 size, the feet 1.5 px under the point (White 2's own people in a house fit the same way: 0.85–0.9,
+  1–1.5). They stand 14 units nearer to the camera outdoors, 9 in houses: read off your own sprite in the depth
+  buffer while playing.
+- **Maps:** zones that share one map matrix (the towns and routes) are one space, so you see a partner across the edge of a
+  route; every other zone is a map of its own.
+- **Haze:** fog and winter air wash the colours out – measured off your own sprite (a factor and a lift), and partners get
+  the same.
+- Without the souldew engine (Settings › Play) the core tells no depth: then only your own figure hides partners,
+  houses and trees don't – as in Gen 4.
+- Not verified: Black 2, surfing and cycling in a partner's running game, more than two players, hacks.
+
 ### Limits (Gen 4)
 
 - The map hides a partner as deep as a game sprite on that tile, by the 3D depth: 2D parts of the picture (the
@@ -854,13 +884,14 @@ overlay's feed shows them; the ⚔, catches and tombstones are drawn in the game
 
 - **Gen 1/2:** done – see [The Game Boy games](#the-game-boy-games-gen-12). (The earlier notes here had Gen 1's `wPlayerMovingDirection` for the sub-step: the step vector in the player's sprite data is what `AdvancePlayerSprite` itself uses, and it is what the overlay reads.)
 - **Gen 4:** done for Diamond, Pearl, Platinum and HeartGold/SoulSilver – see "Gen 4 (DS)" above, with the depth buffer hiding partners behind the map. Left: other languages (the same way as D/P: `sigport` for the three static addresses, the self-check guards the rest).
-- **Gen 5 (B/W, B2/W2): dropped for now** (spike on Black 2 US, 19 Nov 2026). The camera part works the Gen 4 way:
+- **Gen 5:** done for Black 2/White 2 – see "Black 2 / White 2" above. Left: Black/White (the same way, a table of their
+  own) and other languages. What the first spike found, for the record (Black 2 US, 19 Nov 2026, then dropped): the camera part works the Gen 4 way:
   Black 2 also hands its field camera to NitroSystem (`NNS_G3dGlb` at 0x02143A0C, found by its first word; a
   perspective projection), and a marker on a grass tile of Route 19 stayed on its tile while walking with the camera
   following. The rest has no clean footing: there is no symbol map or decomp for B/W/B2/W2, so the player's position,
   the field's state (menus, scripts, battles) and the frame counter the timing needs would come from heap pointers found
-  by scanning RAM, not from the game's own symbols as in Gen 4; and the overworld sprites are another format. By the
-  owner's rule (only the clean approach, no workaround) Gen 5 keeps the board's "Tim is on Route 4".
+  by scanning RAM, not from the game's own symbols as in Gen 4. (It turned out that a static struct leads to all of it:
+  the game system, from which every pointer is followed – nothing is searched.)
 - **3DS:** research only.
 
 ### Effort for the rest

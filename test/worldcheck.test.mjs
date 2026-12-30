@@ -159,6 +159,30 @@ test('the DS check: the magic, the field’s map = the save’s, the player’s 
   assert.equal(dsCheck(g.t, () => null, null), null, 'no RAM yet');
 });
 
+test('White 2: walking on into the next zone of the same ground keeps the check – another ground or tile does not', () => {
+  const t = { ...dsWorldTable(byId('white2_us')), zones: [] };
+  t.zones[439] = t.zones[446] = [29, 27, 0];
+  t.zones[443] = [1, 1, 7];
+  const m = memory();
+  const [FS, DATA, POS] = [0x02260000, 0x02240000, 0x02250000];
+  m.put(t.glb, [...m.u32(G3D_MAGIC, 0), ...new Array(0x80).fill(0)]);
+  m.put(t.gameSystem, new Array(0x24).fill(0));
+  m.put(t.gameSystem + 0x20, m.u32(FS));
+  m.put(t.gameSystem + 0x1c, m.u32(DATA));
+  m.put(FS, new Array(0x104).fill(0));
+  m.put(FS + 4, m.u32(t.gameSystem, DATA));
+  m.put(FS + 0xe0, m.u32(439)); // (loaded in Floccesy Town)
+  m.put(FS + 0x100, m.u32(POS));
+  m.put(POS - 0x38, new Array(0x44).fill(0));
+  m.put(POS - 0x38, m.u16(231));
+  m.put(POS - 8, [...m.u16(151), ...m.u16(2), ...m.u16(661)]);
+  m.put(POS, m.u32((151 * 16 + 8) * 4096, 32 * 4096, (661 * 16 + 8) * 4096));
+  assert.equal(dsCheck(t, m.read, { map: 439, x: 151, z: 661 }), true);
+  assert.equal(dsCheck(t, m.read, { map: 446, x: 151, z: 661 }), true, 'Route 20: the same ground');
+  assert.equal(dsCheck(t, m.read, { map: 446, x: 150, z: 661 }), false, 'another tile');
+  assert.equal(dsCheck(t, m.read, { map: 443, x: 151, z: 661 }), false, 'a house');
+});
+
 // ---- the GBA -----------------------------------------------------------------------------------------------------------
 function emerald({ x = 10, y = 7, ox = 0, objX = x, objY = y, active = 1, locked = 0, w = 20, h = 20 } = {}) {
   const t = worldTable(findEntry(addresses, { platform: 'gba', code: 'BPEE' }), 0);

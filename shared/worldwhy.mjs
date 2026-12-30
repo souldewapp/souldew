@@ -3,14 +3,14 @@
 // One code per reason; the play view words it (web/lib/sharedworld.mjs worldWhyText). This module has no browser in it
 // (tests: test/worldwhy.test.mjs).
 
-/** Systems with a Shared World (Gen 1/2 on the Game Boy, Gen 3 on the GBA, Gen 4 on the DS). */
+/** Systems with a Shared World (Gen 1/2 on the Game Boy, Gen 3 on the GBA, Gen 4 and Black 2/White 2 on the DS). */
 export const WORLD_SYSTEMS = ['gb', 'gbc', 'gba', 'nds'];
 
 /**
  * Every reason, in the order they're checked: first this computer's game (the system, the generation, what the player
  * page found in the ROM, its self-check), then what goes on right now (a trade or battle), then the partners.
  *   ctr        a 3DS game – no Shared World there yet
- *   gen5       Black/White/Black 2/White 2 – not yet
+ *   gen5       Black/White – not yet (Black 2/White 2 have a table)
  *   game       a game without a table (or a system without Shared World)
  *   language   the same game in another language: its RAM is elsewhere (the English – US – version has a table)
  *   hack       a ROM hack whose overworld isn't the base game's (or whose RAM moved beyond what souldew finds)
@@ -24,7 +24,7 @@ export const WORLD_SYSTEMS = ['gb', 'gbc', 'gba', 'nds'];
  * 'checking' (the self-check hasn't passed yet) isn't a reason to grey the switch: it's said next to it.
  */
 export const WORLD_WHY = ['ctr', 'gen5', 'game', 'language', 'hack', 'browser', 'sprites', 'unsafe', 'link', 'otherGame', 'offline'];
-const PAGE_WHY = new Set(['game', 'language', 'hack', 'browser', 'sprites', 'unsafe']);
+const PAGE_WHY = new Set(['game', 'language', 'hack', 'browser', 'sprites', 'unsafe', 'gen5']);
 
 /**
  * The reason, or null when the switch can be used. `page`: what the player page said – null while it hasn't answered,
@@ -34,7 +34,7 @@ const PAGE_WHY = new Set(['game', 'language', 'hack', 'browser', 'sprites', 'uns
 export function worldWhy({ system, gen = null, page = null, linkBusy = false, partners = [] } = {}) {
   if (system === '3ds') return 'ctr';
   if (!WORLD_SYSTEMS.includes(system)) return 'game';
-  if (system === 'nds' && gen === 5) return 'gen5';
+  if (system === 'nds' && gen === 5 && page && !page.ok && page.why === 'game') return 'gen5';
   if (page && !page.ok) return PAGE_WHY.has(page.why) ? page.why : 'game';
   if (page?.why === 'unsafe') return 'unsafe';
   if (linkBusy) return 'link';
@@ -61,7 +61,8 @@ export function worldWhySlots(why, partners = []) {
 export function tableWhy({ system, entry = null, code = '', hack = false, known = [] } = {}) {
   const c = String(code || '').toUpperCase();
   if (hack || entry?.hack) return 'hack';
-  if (system === 'nds' && entry?.gen === 5) return 'gen5';
+  // (Black 2/White 2 in another language: like the Gen 4 games; Black/White have no table in any)
+  if (system === 'nds' && entry?.gen === 5) return known.includes(c.slice(0, 3)) ? 'language' : 'gen5';
   if (system === 'nds' && /^[A-Z0-9]{4}$/.test(c) && c[3] !== 'E' && (entry?.scanOnly || known.includes(c.slice(0, 3)))) return 'language';
   if (system === 'gba' && /^[A-Z0-9]{4}$/.test(c) && !entry?.world && known.includes(c.slice(0, 3))) return 'language';
   if (entry?.scanOnly) return 'language';

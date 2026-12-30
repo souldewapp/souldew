@@ -23,7 +23,7 @@ export function ruleLabel(id) {
     noBattleItems: t('nzr.noItems', 'No items in battle'), setMode: t('nzr.setMode', '“Set” battle style'), centerLimit: t('nz.centers', 'Pokémon Center limit'),
     cheats: t('nzr.cheatsAll', 'Allow cheats'), cheatSet: t('rules.cheatSet', 'Allowed cheats'), lives: t('lives.title', 'Lives'), livesPool: t('lives.title', 'Lives'),
     shinyClause: t('nzr.shiny', 'Shiny clause'), missedDupes: t('rules.missedDupes', 'Fled or knocked-out encounters count as dupes'),
-    autoAssign: t('tpl.ruleAutoAssign', 'Catches filed automatically'), autoDeath: t('nzr.autoDeath', 'Fainted means dead'), typeHelp: t('rules.sumTypeHelp', 'Type matchup help'),
+    autoAssign: t('tpl.ruleAutoAssign', 'Catches filed automatically'), autoDeath: t('nzr.autoDeath', 'Fainted means dead'), autoBox: t('rules.sumAutoBox', 'Dead Pokémon into the PC'), typeHelp: t('rules.sumTypeHelp', 'Type matchup help'),
     startAtBalls: t('rules.sumBalls', 'Nothing counts before the first Poké Balls'), saveImports: t('rules.sumSaveImports', 'Importing a save file'),
     itemGifts: t('rules.itemGifts', 'Gifts between us'),
   }[id] || id;

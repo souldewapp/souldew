@@ -217,6 +217,7 @@ const TEXTS = {
   noRun: () => t('err.noRun', 'No run yet'),
   discordFailed: (v) => t('err.discordFailed', 'Discord didn’t take the message (HTTP {status})', v),
   badThumb: () => t('err.badThumb', 'The screenshot isn’t a JPEG picture'),
+  areaMapFailed: () => t('err.areaMapFailed', 'The map couldn’t be read from this game'),
   badRequest: () => t('err.badRequest', 'The request isn’t valid'),
   badSeed: (v) => t('err.badSeed', 'Invalid seed for {name}', v),
   patchNoFit: (v) => t('err.patchNoFit', 'The ROM hack’s patch doesn’t fit this game file ({detail}) – it was made for another copy of the game, or the file is damaged.', v),

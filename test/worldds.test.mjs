@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import {
   dsWorldTable, dsPointers, dsWatchRanges, dsReadFrame, Displayed, project, billboard, dsPlayer, dsDrawable, dsMapKey,
   dsFacedPartner, parseBtx, btxTexture, btxSheet, findBtx, dsAvatarFrame, dsFollowerFrame, findFollowerTable,
-  findIconPalettes, dsMonIcon, dsAvatarSheets, measureTint, DS_FAMILIES,
+  findIconPalettes, dsMonIcon, dsAvatarSheets, measureTint, DS_FAMILIES, DisplayedByFrame, ds5DataLocation, ds5Zones,
+  WarpEvents, HeldPicture, pictureLight, pictureSpan, pictureWindows, fadeLeft,
 } from '../shared/worldds.mjs';
 import { packState, unpackState, packExt, changed, Track, DIR, FAMILIES } from '../shared/world.mjs';
 
@@ -123,6 +124,24 @@ test('the picture is drawn with the previous main-loop iteration\'s matrices (re
   const moved = [];
   for (let i = 5; i < sh.length; i++) if (sh[i] !== sh[i - 1]) moved.push(145 + i);
   assert.deepEqual(moved, [150, 152, 154, 156, 158, 161]);
+  // fast-forward: every 4th or 6th frame, its counter always 1 – the picture still goes with the walk (2 units every
+  // two frames, two to three frames behind) instead of keeping a reading from long ago
+  for (const n of [4, 6]) {
+    const f = new Displayed();
+    for (let no = 0; no < 120; no += n) {
+      const x = f.feed({ fc: 1, map: 1, field: true, C: [no], player: { x: no, y: 0, z: 0 } }, no).player.x;
+      if (no >= 2 * n) assert.ok(Math.abs(x - (no - 2.5)) <= 1, `every ${n}th, frame ${no}: ${x}`);
+    }
+  }
+  // a picture in between whose iteration isn't done yet stays with the one before – no jump to the newest reading
+  const h = new Displayed();
+  const step = (no, fc = 1) => h.feed({ fc, map: 1, field: true, C: [no], player: { x: no, y: 0, z: 0 } }, no).player.x;
+  step(0);
+  const was = step(8);
+  assert.equal(step(11, 0), was);
+  // … and at normal speed the frames' numbers change nothing
+  const g = new Displayed();
+  assert.deepEqual(pt.map(([fc, x], i) => g.feed({ fc, C: [x] }, 18 + i)?.C[0]).slice(2), shown.slice(2));
   e.reset();
   assert.equal(e.shown, null);
 });
@@ -440,4 +459,257 @@ test('one overlay per page: a config() while the first start still loads waits f
   assert.deepEqual(a.cfg, { n: 1 });
   assert.equal(await begin({ n: 3 }), a); // (later calls too)
   assert.equal(starts, 1);
+});
+
+// ---- Black 2 / White 2 ----------------------------------------------------------------------------------------------
+// Read from the running White 2 (30 Dec 2026) as the samples above: outdoors, the player at 296, 16, 600, their sprite's
+// top-left at (112, 68) – matched against the picture with an error of 0.6 per channel.
+const WHITE2 = {
+  glb: '0d21000000000000000000000000000000000000102c000000000000000000000000000000000000f8efffff00f0ffff000000000000000009deffff000000000200000000100000000000000000000000000000b8090000b50c0000000000004bf3ffffb80900000080edffcd051d00fa9dd9ff',
+  at: [296, 16.003662109375, 600],
+};
+const GAME = 0x0223b2c0, FIELD5 = 0x02260000, DATA5 = 0x02270000, POS5 = 0x02280100;
+
+/** White 2's RAM with the player on the field: what the overlay follows from the game system on. */
+function white2Ram({ look = 231, zone = 445, dataZone = zone, field = FIELD5 } = {}) {
+  const t = dsWorldTable(entry('white2_us'));
+  const game = new Uint8Array(0x24);
+  game.set(u32le(DATA5, field), 0x1c);
+  const fs = new Uint8Array(0x104);
+  fs.set(u32le(GAME, DATA5), 4);
+  fs.set(u32le(zone), 0xe0);
+  fs.set(u32le(POS5), 0x100);
+  const actor = new Uint8Array(0x44);
+  const d = new DataView(actor.buffer);
+  d.setUint16(0, look, true);
+  d.setUint16(0x38 - 0x2c, 2, true); // (the game counts north, south, west, east from 0)
+  [18, 1, 37].forEach((v, i) => d.setUint16(0x30 + i * 2, v, true));
+  actor.set(u32le(...WHITE2.at.map((v) => v * 4096)), 0x38);
+  const data = u32le(dataZone, (296 << 16) >>> 0, 16 << 16, (600 << 16) >>> 0);
+  return { t, read: ram([[t.glb + 8, hexBytes(WHITE2.glb)], [GAME, game], [FIELD5, fs], [POS5 - 0x38, actor], [DATA5 + 0x114, data]]) };
+}
+
+test('Black 2 / White 2 have a table, one family; Black 2 lies 0x40 lower; Black and White have none', () => {
+  const w = dsWorldTable(entry('white2_us'));
+  const b = dsWorldTable(entry('black2_us'));
+  assert.equal(w.gen, 5);
+  assert.equal(w.fam, DS_FAMILIES.b2w2);
+  assert.equal(FAMILIES.b2w2, DS_FAMILIES.b2w2);
+  assert.deepEqual(b, { ...w, id: 'black2_us', gameSystem: w.gameSystem - 0x40, glb: w.glb - 0x40, warpEvent: 0 }); // (its door event: learned)
+  assert.equal(dsWorldTable(entry('black_us')), null);
+  assert.equal(dsWorldTable(entry('white_us')), null);
+  const r = dsWatchRanges(w, { fs: FIELD5, data: DATA5, pos: POS5 });
+  assert.ok(r.length <= 16 && r.reduce((n, x) => n + x[1], 0) <= 512);
+});
+
+test('White 2: from the game system to the player, and their sprite is where the game drew it', () => {
+  const { t, read } = white2Ram();
+  const ptr = dsPointers(t, read);
+  assert.deepEqual(ptr, { fs: FIELD5, data: DATA5, pos: POS5 });
+  const r = dsReadFrame(t, read, ptr);
+  assert.ok(dsDrawable(r));
+  const me = dsPlayer(t, r);
+  assert.deepEqual([me.x, me.y, me.facing, me.kind, me.gender], [296, 600, DIR.W, 'walk', 0]);
+  const bb = billboard(r, me.x, me.h, me.y, 32, 32, t.foot, t.size);
+  assert.ok(Math.abs(bb.x - 112) < 0.6 && Math.abs(bb.y - 68) < 0.6, JSON.stringify(bb));
+  assert.deepEqual(ds5DataLocation(t, read), { map: 445, x: 296, z: 600 });
+  // the girl on her bike
+  const girl = white2Ram({ look: 241 });
+  const g = dsPlayer(girl.t, dsReadFrame(girl.t, girl.read, ptr));
+  assert.deepEqual([g.kind, g.gender], ['bike', 1]);
+  // a battle: the game has no field – no pointers, and with the old ones nothing is drawn
+  const away = white2Ram({ field: 0 });
+  assert.equal(dsPointers(away.t, away.read), null);
+  assert.ok(!dsDrawable(dsReadFrame(away.t, away.read, ptr)));
+});
+
+test('White 2: only zones of the same matrix share a map', () => {
+  const heads = new Uint8Array(48 * 3);
+  [0, 7, 7].forEach((m, i) => { heads[i * 48 + 4] = m; });
+  const mats = [];
+  mats[0] = u32le(1, 34 | (32 << 16)); // names its zones: the overworld
+  mats[7] = u32le(0, 1 | (1 << 16)); // a house's, used by two zones
+  assert.deepEqual(ds5Zones(heads, mats), [[34, 32, 0], [1, 1, 7], [1, 1, 7]]);
+});
+
+test('White 2: the picture shows the reading of three frames before – also where only every other frame comes', () => {
+  const { t, read } = white2Ram();
+  const base = dsReadFrame(t, read, dsPointers(t, read));
+  // walking east from frame 100 on, 2 units every two frames, the camera with the player
+  const at = (no) => {
+    const dx = Math.max(0, Math.floor((no - 98) / 2)) * 2;
+    const C = [...base.C];
+    C[9] -= dx * C[0];
+    return { ...base, C, P: [...base.P], player: { ...base.player, x: base.player.x + dx } };
+  };
+  const all = new DisplayedByFrame();
+  const half = new DisplayedByFrame();
+  for (let no = 90; no < 130; no++) {
+    const x = all.feed(at(no), no).player.x;
+    if (no > 93) assert.equal(x, at(no - 3).player.x, `frame ${no}`);
+  }
+  for (let no = 90; no < 130; no += 2) {
+    const x = half.feed(at(no), no).player.x;
+    if (no > 100) assert.ok(at(no - 4).player.x <= x && x <= at(no - 2).player.x, `frame ${no}: ${x}`);
+  }
+  assert.ok(half.shown.player.x > base.player.x + 20, 'it moves on, it doesn’t freeze');
+  // fast-forward: only every 4th, 7th or 8th frame comes – the picture's own moment lies between two readings
+  for (const n of [4, 7, 8]) {
+    const d = new DisplayedByFrame();
+    for (let no = 60; no < 200; no += n) {
+      const r = d.feed(at(no), no);
+      const want = at(no - 3);
+      if (no < 60 + n) continue;
+      // (a turn is 2 units; where the walk begins the straight line starts up to a reading early)
+      const off = no - 3 > 100 + n ? 2 : n;
+      assert.ok(Math.abs(r.player.x - want.player.x) <= off, `every ${n}th, frame ${no}: ${r.player.x} for ${want.player.x}`);
+      // the camera goes with the player: they stay in the middle, so the ground – and whoever stands on it – stays put
+      const mid = (m) => project(m, m.player.x, m.player.y, m.player.z).x;
+      assert.ok(Math.abs(mid(r) - mid(base)) < 0.5, `every ${n}th, frame ${no}`);
+    }
+  }
+  // … also where another camera was read in between: the field's goes on with the player
+  const f = new DisplayedByFrame();
+  for (let no = 100; no < 160; no += 3) {
+    const r = at(no);
+    if (no % 4 === 0) r.C = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -128];
+    const s = f.feed(r, no);
+    if (no > 103) {
+      assert.equal(s.player.x, at(no - 3).player.x, `frame ${no}`);
+      assert.ok(s.C.every((v, i) => Math.abs(v - at(no - 3).C[i]) < 1e-6), `frame ${no}`);
+    }
+  }
+  // standing for long, then a jump (a warp on the same map): nothing is drawn halfway
+  const far = { ...base, player: { ...base.player, x: base.player.x + 900 } };
+  const w = new DisplayedByFrame();
+  for (let no = 0; no <= 80; no += 8) w.feed({ ...base, P: [...base.P] }, no);
+  const C = [...base.C];
+  C[9] -= 900 * C[0];
+  assert.equal(w.feed({ ...far, C, P: [...base.P] }, 88).player.x, base.player.x);
+  // the sprites' own projection (nearer) is taken back to the field's, whichever came first
+  const d = new DisplayedByFrame();
+  const near = at(0);
+  near.P[14] -= 0.12;
+  d.feed(at(0), 1);
+  assert.equal(d.feed(near, 5).P[14], base.P[14]);
+  // another camera, which doesn't have the player in the middle, is not the field's
+  const other = at(0);
+  other.C = other.C.map((v, i) => (i === 9 ? v + 500 : v));
+  d.feed(other, 9);
+  d.feed(other, 13);
+  assert.deepEqual(d.shown.C, base.C);
+});
+
+test('winter\'s haze: a factor and a lift, measured off the player\'s own sprite', () => {
+  const w = 256;
+  const frame = { w: 4, h: 20, rgba: new Uint8ClampedArray(4 * 20 * 4) };
+  const pic = { w, h: 384, fmt: 0, px: new Uint8Array(w * 384 * 4) };
+  for (let i = 0; i < 80; i++) {
+    const c = [40 + i * 2, 200 - i, 20 + i];
+    frame.rgba.set([...c, 255], i * 4);
+    const [r, g, b] = c.map((v) => Math.round(v * 0.7 + 60));
+    pic.px.set([b, g, r, 255], ((20 + (i >> 2)) * w + 10 + (i & 3)) * 4);
+  }
+  const m = measureTint(pic, frame, 10, 20, null, { haze: true });
+  assert.ok(m.err < 1);
+  for (const v of m.tint) assert.ok(Math.abs(v - 0.7) < 0.02, String(m.tint));
+  for (const v of m.lift) assert.ok(Math.abs(v - 60) < 3, String(m.lift));
+});
+
+test('White 2: a door is told from a message by its event; other games learn it from the map that changed', () => {
+  const door = 0x0217d319;
+  const talk = 0x02153821;
+  const { t, read } = white2Ram();
+  const EVENT = 0x022472d0;
+  const game = new Uint8Array(0x24);
+  game.set(u32le(EVENT, DATA5, FIELD5), 0x18);
+  const held = (a, n) => (a === GAME && n === 0x24 ? game : a === EVENT ? Uint8Array.from(u32le(EVENT + 0x100, 0x021b8d11)) : a === EVENT + 0x100 ? Uint8Array.from(u32le(0, door)) : read(a, n));
+  const r = dsReadFrame(t, held, dsPointers(t, read));
+  assert.deepEqual([r.task, r.event, t.warpEvent], [EVENT, door, door]);
+  assert.equal(dsReadFrame(t, read, dsPointers(t, read)).event, 0, 'free to walk');
+  const w = new WarpEvents();
+  const f = (map, event) => w.feed({ field: true, map, task: event ? EVENT : 0, event });
+  f(445, 0), f(445, talk);
+  assert.equal(f(445, 0), 0, 'a message: the same map');
+  f(445, talk), f(445, door), f(445, door), w.feed({ field: false }), f(443, 0x02247490), f(443, door); // (and torn readings)
+  assert.equal(f(443, 0), door);
+  f(443, talk);
+  assert.equal(f(445, 0), door, 'a script that takes you elsewhere is still a script');
+  assert.equal(new WarpEvents(door).feed(null), door);
+});
+
+test('White 2: the held picture of the old place – how much closer it came, and when it is over', () => {
+  const pic = (k, light = 1) => {
+    const px = new Uint8Array(256 * 192 * 4);
+    for (let y = 0; y < 192; y++) for (let x = 0; x < 256; x++) {
+      const u = (x - 128) / k;
+      const v = (y - 96) / k;
+      px.fill((128 + 60 * Math.sin(u / 9) + 60 * Math.cos(v / 7 + u / 31)) * light, (y * 256 + x) * 4, (y * 256 + x) * 4 + 4);
+    }
+    return { w: 256, h: 192, fmt: 1, px };
+  };
+  const h = new HeldPicture(pic(1));
+  assert.equal(h.feed(pic(1)).scale, 1);
+  for (let k = 1; k < 1.4; k += 0.004) assert.ok(Math.abs(h.feed(pic(k)).scale - k) < 0.02, String(k));
+  assert.equal(h.feed(pic(1.4, 0.7)), null, 'it goes dark');
+  assert.equal(h.feed(pic(0.5)), null, 'another place');
+  const a = new HeldPicture(pic(1));
+  assert.deepEqual([a.still(pic(1)), a.still(pic(1, 0.95)), a.still(pic(1.05))], [true, false, false], 'arrived: nothing fades or moves any more');
+  assert.ok(pictureLight(pic(1)) > 100 && pictureLight(pic(1, 0)) === 0);
+});
+
+/** A picture of a grey scene (BGRA) with whatever `paint(x, y)` puts over it. */
+const scenePic = (paint) => {
+  const px = new Uint8Array(256 * 192 * 4);
+  for (let y = 0; y < 192; y++) for (let x = 0; x < 256; x++) px.fill(paint(x, y) ?? 60 + ((x * 7 + y * 13) % 120), (y * 256 + x) * 4, (y * 256 + x) * 4 + 4);
+  return { w: 256, h: 192, fmt: 1, px };
+};
+
+test('in a talk: the game\'s windows are found, with the point of the bubble – text in them or not', () => {
+  assert.equal(pictureWindows(scenePic(() => null)), null);
+  assert.equal(pictureWindows(scenePic((x, y) => (x > 20 && x < 40 && y > 20 && y < 60 ? 255 : null))), null, 'something small and white');
+  const talk = scenePic((x, y) => {
+    if (x >= 6 && x < 250 && y >= 146 && y < 186) return y > 150 && y < 162 && x > 20 && x < 140 && (x + y) % 3 === 0 ? 80 : 255; // the text
+    if (y >= 110 && y < 146 && x >= 120 - (y - 110) / 4 && x <= 120 + (y - 110) / 4) return 255; // the point
+    return null;
+  });
+  const { rects, mask } = pictureWindows(talk);
+  assert.ok(rects.some(([x, y, w, h]) => x <= 6 && y <= 146 && x + w >= 250 && y + h >= 186));
+  const at = (x, y) => mask[y * 256 + x];
+  assert.deepEqual([at(30, 156), at(128, 130), at(120, 125), at(60, 130), at(120, 90)], [1, 0, 1, 0, 0]);
+});
+
+test('in a scene of the game: a fade takes the partners along, a darker view does not', () => {
+  const span = (k, add = 0) => pictureSpan(scenePic((x, y) => (60 + ((x * 7 + y * 13) % 120)) * k + add));
+  const before = span(1);
+  assert.equal(fadeLeft(before, span(1)), 1);
+  assert.equal(fadeLeft(before, span(0)), 0, 'black');
+  assert.equal(fadeLeft(before, span(0, 255)), 0, 'white');
+  const half = fadeLeft(before, span(0.55));
+  assert.ok(half > 0 && half < 1);
+});
+
+test('White 2: a scene moves the camera off the player – followed; a stray camera or walking about is not', () => {
+  const { t, read } = white2Ram();
+  const base = dsReadFrame(t, read, dsPointers(t, read));
+  const at = (dx, task) => {
+    const C = [...base.C];
+    C[9] -= dx;
+    return { ...base, task, C, P: [...base.P] };
+  };
+  const run = (task, jump = 0) => {
+    const d = new DisplayedByFrame();
+    let no = 0;
+    for (; no < 5; no++) d.feed(at(0, task), no);
+    for (let k = 1; k <= 30; k++, no++) d.feed(at(jump + k * 6, task), no);
+    return d.shown.C[9];
+  };
+  assert.ok(Math.abs(run(1) - at(27 * 6, 1).C[9]) <= 6, 'a pan, three pictures behind');
+  assert.ok(Math.abs(run(1, 400) - at(400 + 27 * 6, 1).C[9]) <= 6, 'a cut');
+  assert.ok(Math.abs(run(0) - base.C[9]) < 60, 'no event: only where the player is in the middle');
+  const d = new DisplayedByFrame();
+  for (let no = 0; no < 12; no++) {
+    d.feed(no % 4 === 3 ? { ...at(0, 1), C: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -128] } : at(0, 1), no);
+    assert.equal(d.shown.C[9], base.C[9]);
+  }
 });

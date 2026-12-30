@@ -564,3 +564,22 @@ test('FR/LG: the replay of your last steps after loading ("Previously on your qu
   assert.ok(W.watchRanges(t, 0x02025000, 0).some(([a]) => a === t.questLog), 'read with every picture');
   assert.ok(W.watchRanges(t, 0x02025000, 0).length <= 16);
 });
+
+test('a battle of many minutes: the partner\'s place stays known, and whoever comes later hears it', () => {
+  const st = { fam: 5, map: 0x8000, x: 2424, y: 10584, h: 32, facing: 2, kind: 'walk', gender: 0 };
+  const tr = new W.Track({ snapPx: 48, grid: { size: 16, origin: 8 } });
+  tr.push(W.unpackState(W.packState(st, 1, 1000)), 1000);
+  for (let i = 0; i < 300; i++) tr.push(W.unpackState(W.packState({ hidden: true, fam: 5 }, 2 + i, 2000 + i * 1000)), 2000 + i * 1000);
+  assert.equal(tr.buf.find((s) => !s.hidden)?.x, 2424);
+  assert.equal(tr.sample(290000).hidden, true);
+  assert.equal(tr.awaySince, 2000);
+  const wire = W.packState({ hidden: true, fam: 5 }, 9, 0, W.packExt({ follower: null, stand: st }));
+  const s = W.unpackState(JSON.parse(JSON.stringify(wire)));
+  assert.deepEqual([s.hidden, s.stand.map, s.stand.x, s.stand.y, s.stand.h, s.stand.facing], [true, 0x8000, 2424, 10584, 32, 2]);
+  assert.equal(W.unpackState([...wire.slice(0, 8), { s: ['x', 1] }]).stand, undefined, 'malformed: left out');
+  const late = new W.Track();
+  late.push(s, 0);
+  assert.equal(late.stand.x, 2424);
+  late.push(W.unpackState(W.packState(st, 10, 1000)), 1000);
+  assert.deepEqual([late.stand, late.awaySince], [null, null]);
+});

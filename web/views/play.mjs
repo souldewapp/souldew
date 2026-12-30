@@ -8,7 +8,7 @@ import { t, ago } from '../lib/i18n.mjs';
 import { api } from '../lib/api.mjs';
 import { serverErrorText } from '../lib/errors.mjs';
 import { gameById, gameTitle, speciesName, hackById, itemName, moveName, pokeapi } from '../lib/data.mjs';
-import { players as getPlayers, live, othersOf, runMode, runSection, runStateId, isTogether, togetherGames, missedQuestion, openAreas, markMissed, locationChoices, areaForCatch, genOfRun, profileOf, rules as getRules, logCheat, logWagerPaid, slotsOf, levelCap, pairState, areaName, dupeOf, areaForPlace, encounter, beforeBalls } from '../lib/run.mjs';
+import { players as getPlayers, live, othersOf, runMode, runSection, runStateId, isTogether, togetherGames, missedQuestion, missedChoices, stillChosen, areaNamed, markMissed, areaForCatch, genOfRun, profileOf, rules as getRules, logCheat, logWagerPaid, slotsOf, levelCap, pairState, areaName, dupeOf, areaForPlace, encounter, beforeBalls } from '../lib/run.mjs';
 import { findEntry, readLiveParty, readLiveBattle, playerBattle, withBattleHp, confirmFaints, inBattleFlag, LiveTables, expandedEntry, battleEndUnsure, gameLang } from '/shared/live/parse.mjs';
 import { systemGeneration } from '/shared/romid.mjs';
 import { ctrInstallOnly } from '/shared/ctr.mjs';
@@ -22,6 +22,10 @@ import { PartyGrid } from './party.mjs';
 import { PartnerScreens, PartnerTiles, usePartnerLayout, useScreenShare } from './partnerscreen.mjs';
 import { StatePanel, SaveAge, useSaveGuard, describeState, stateInfo, slotName, SHOT, MANUAL_SLOTS, AUTO_SLOT, otherCoreText, BROWSER_GB_CORE } from './savestates.mjs';
 import { RunStrip, LinkedPairs, BattlePanel, RulesDrawer, useBattlePanelPrefs } from './session-info.mjs';
+import { AutoBoxer } from '../lib/autobox.mjs';
+import { feedMap, stepMap, mapGameClosed } from '../lib/areamap.mjs';
+import { MiniMap, miniMapOn, setMiniMap } from './areamap.mjs';
+import { canFollowMap } from '/shared/live/mapstate.mjs';
 import { LocationSign, readHere, nextHere, areaOfHere, musicInfo, loadRomLocations, romSpeciesNow, romDataReady, romMaps3Now, romOwnNow, romDataNow, resetRomData } from './location.mjs';
 import { FeatureCheck, romFeatures } from '/shared/live/features.mjs';
 import { gymCapsFamily, hgssCaps, trialsPassed } from '/shared/routes.mjs';
@@ -542,6 +546,9 @@ export function GameSession({ session, mode }) {
   // The long-running loops below must always see the current applySnap (the doc may load later).
   const snapRef = useRef(applySnap);
   snapRef.current = applySnap;
+  // the run as it is now, for the area map and auto-box in the live loop
+  const nowRef = useRef(null);
+  nowRef.current = { doc, manifest, me };
   const resyncRef = useRef(null); // "Re-sync from game" (the live loop sets it while the game runs)
   // Deaths shown when the game shows them (lib/reveal.mjs): the live loop runs every reading through it – the team,
   // the battle helper and the run see a Pokémon go down once the game has shown it; its death is recorded at once
@@ -986,6 +993,7 @@ export function GameSession({ session, mode }) {
   useEffect(() => {
     if (phase !== 'running') return;
     let stopped = false;
+    let stepTimer = null;
     let lastSave = null; // hash of what is known to be on disk (set only after a successful PUT/GET)
     let loadedOk = false; // the save on disk was read (or there is none) – until then never upload
     let chain = Promise.resolve();
@@ -1317,6 +1325,23 @@ export function GameSession({ session, mode }) {
         diag('selfcheck', { status: r.status, why: r.why });
         setConf(lc.confidence(fc?.status() || null));
       };
+      // a Pokémon died, or a partner's it is linked to: it goes into the PC (web/lib/autobox.mjs) – at most one at a time, only in
+      // the player's own game, and only once the game stands still on the field
+      const boxer = new AutoBoxer();
+      const autoBox = (ent, e, party) => {
+        boxer.tick({ ...nowRef.current, keys: party.map((m) => m.key), entry: ent, state,
+          io: { read: e.read, write: e.writeChecked, fresh: e.fresh }, linked: !!target.link, paused: !!e.paused?.() }).then((r) => {
+          if (!r || stopped) return;
+          const { due } = r;
+          diag('live', { type: 'autoBox', why: r.why || r.failed || 'ok', ...(r.boxed ? { box: r.box, slot: r.slot } : {}) });
+          const mon = (due || r.boxed).nickname || speciesName((due || r.boxed).species);
+          if (r.boxed) toast({ kind: 'info', title: t('autobox.done', '{name} is in the PC', { name: mon }), text: r.boxed.by === nowRef.current.me
+            ? t('autobox.ownText', 'It died – souldew put it into box {n}.', { n: r.box + 1 })
+            : t('autobox.doneText', 'Its partner died – souldew put it into box {n}.', { n: r.box + 1 }) });
+          else if (r.why === 'last') toast({ kind: 'warn', title: t('autobox.last', '{name} stays in your team for now', { name: mon }), text: t('autobox.lastText', 'It’s your last Pokémon that can fight. As soon as another one is with you, it goes into the PC.') });
+          else if (r.why === 'full') toast({ kind: 'warn', title: t('autobox.full', 'No room in the PC for {name}', { name: mon }), text: t('autobox.fullText', 'All boxes are full.') });
+        }, (err) => diag('live', { type: 'autoBox', why: String(err?.message || err) }));
+      };
       const tick = () => {
         if (stopped) return;
         const e = emu();
@@ -1547,6 +1572,8 @@ export function GameSession({ session, mode }) {
                 setBossOn(!!boss);
               }
               const fightB = boss ? { ...fight, boss: true } : fight;
+              feedMap({ target, me: nowRef.current.me, entry: ent, read: e.read, state, keys: res.party.map((m) => m.key), fight, here: hereNow, doc: ownRun ? nowRef.current.doc : null });
+              if (ownRun && e.writeChecked && e.fresh) autoBox(ent, e, res.party);
               if (isRun) snapRef.current?.({ source: 'live', party, boxes: res.boxes || null, ...(res.box ? { box: res.box } : {}), game: entry.id, here: hereNow, ...(res.badges !== undefined ? { badges: res.badges } : {}), ...(trials !== undefined ? { trials } : {}), ...(romCaps !== undefined ? { romCaps } : {}), ...(linkedGame ? { linkedGame: true } : {}) }, { battle: fightB, held: shown.held });
               const g = pay && gameNow();
               if (g) {
@@ -1578,10 +1605,17 @@ export function GameSession({ session, mode }) {
         setTimeout(tick, 700);
       };
       tick();
+      // the area map moves along with every step (lib/areamap.mjs) – sixteen bytes a read
+      if (canFollowMap(entry)) stepTimer = setInterval(() => {
+        const e = emu();
+        if (e?.ready && e.ramInfo().base >= 0) stepMap({ target, me: nowRef.current.me, entry, read: e.read });
+      }, 100);
     })();
     return () => {
       stopped = true;
       offLast?.();
+      clearInterval(stepTimer);
+      mapGameClosed();
       if (payRef.current) payRef.current = null;
       if (wagerRef?.current) wagerRef.current.money = null;
       // the game closes: every death held for the game to show is shown now (recorded already)
@@ -1949,6 +1983,13 @@ export function GameSession({ session, mode }) {
     start: discordStart.current,
   } : null);
   const focusGame = () => frame.current?.contentWindow?.focus();
+  // the small map under the place sign (views/areamap.mjs MiniMap)
+  const [mini, setMini] = useState(miniMapOn);
+  const showMini = (on) => {
+    setMiniMap(on);
+    setMini(on);
+    focusGame();
+  };
   // Controller navigation (lib/padnav.mjs): the game owns the controller while it fills the page and plays; pausing it
   // or opening anything over it (a menu, a panel, a prompt on the screen) hands it to the app.
   const padRef = useRef(null);
@@ -2436,10 +2477,13 @@ ${!target.link && html`          ${btn(paused ? 'resume' : 'pause', t('keys.paus
   }, [arrange.editing]);
 
   // ---- the cards ---------------------------------------------------------------------------------------------------
+  // in a battle the small map makes room for the battle's own cards and comes back after it (a catching demo too)
+  const fighting = !!battle || !!demo;
   const placeEl = html`
     ${slow && html`<${SlowChip} slow=${slow} isDs=${isDs} native=${nativeOn} onClose=${() => { setSlow(null); focusGame(); }} />`}
     ${ffHint && html`<${FfScaleChip} hint=${ffHint} onClose=${() => { setFfHint(null); focusGame(); }} onNever=${ffHintNever} />`}
-    <${LocationSign} here=${here} live=${liveState.status === 'live'} isRun=${isRun} game=${liveRef.current?.entry} />`;
+    <${LocationSign} here=${here} live=${liveState.status === 'live'} isRun=${isRun} game=${liveRef.current?.entry} mini=${target.link || fighting ? null : { on: mini, set: showMini }} />
+    ${mini && !fighting && here && full && !target.link && canFollowMap(liveRef.current?.entry) && html`<${MiniMap} target=${target} onDone=${focusGame} />`}`;
   const capEl = isRun && names && html`<${RunStrip} mine=${myParty} onRules=${() => setRulesOpen(true)} />`;
   const battleEl = battle?.enemy && html`<${BattlePanel} battle=${battle} mine=${myParty} gen=${gameGen} game=${liveGame} isRun=${isRun}
     collapsed=${panelPrefs.collapsed} onPrefs=${setPanelPrefs} hitsOpen=${panelPrefs.hits} noMoves=${features?.moves === 'no'} />`;
@@ -2576,25 +2620,28 @@ ${!target.link && html`          ${btn(paused ? 'resume' : 'pause', t('keys.paus
 function MissedPrompt({ missed, here, onDone, onCaught, onManual }) {
   const { doc, manifest, me, runData } = useApp();
   const gen = genOfRun(manifest, runData);
-  const areas = doc && manifest ? openAreas(doc, manifest, me).filter((a) => a.key !== 'starter') : [];
-  const known = new Set(doc ? Object.keys(doc.scan('area:')) : []);
-  const places = manifest ? locationChoices(manifest, gen).filter((l) => !known.has(`m${gen}-${l.id}`)) : []; // table order = roughly the order you travel
+  // where the place sign says the battle was, when that's still open – otherwise the first open area
+  const choices = doc && manifest ? missedChoices(doc, manifest, gen, me, here) : { areas: [], places: [], pick: null };
+  const { areas, places, pick } = choices;
   const own = !profileOf(manifest).curated;
-  // where the place sign says the player is, when that's still open – otherwise the first open area
-  const hereKey = here ? areaOfHere(doc, manifest, gen, here) : null;
-  const atHere = hereKey && areas.some((a) => a.key === hereKey) ? hereKey : here && places.some((l) => l.id === here.id) ? `loc:${here.id}` : null;
-  const [area, setArea] = useState(atHere || areas[0]?.key || (places[0] ? `loc:${places[0].id}` : own ? 'new' : ''));
+  const [chosen, setArea] = useState(pick || (own ? 'new' : ''));
+  const area = stillChosen(chosen, choices, gen) || (own ? 'new' : '');
   const [name, setName] = useState('');
   const [looking, setLooking] = useState(false); // "I caught it": souldew is looking in the game
   if (!areas.length && !places.length && !own) return null;
   // the area chosen → [its key, made just now] (a place of the game and a name of your own become an area)
   const areaKey = () => {
     if (area.startsWith('loc:')) {
-      const had = !!doc.get(`area:${areaForCatch(doc, manifest, gen, +area.slice(4), { create: false })}`, null);
-      const key = areaForCatch(doc, manifest, gen, +area.slice(4));
+      // (the place of the battle under the sign's name – a game souldew has no names for has only that one)
+      const id = +area.slice(4);
+      const find = (create) => (area === pick && here ? areaForPlace(doc, manifest, gen, here, { create }) : areaForCatch(doc, manifest, gen, id, { create }));
+      const had = !!doc.get(`area:${find(false)}`, null);
+      const key = find(true);
       return [key, !had && !!doc.get(`area:${key}`, null)];
     }
     if (area !== 'new') return [area, false];
+    const had = areaNamed(doc, manifest, name); // (a partner's of the same name: the same place)
+    if (had && !encounter(doc, had, me)) return [had, false];
     const key = `custom-${Date.now().toString(36)}`;
     doc.set(`area:${key}`, { name: name.trim(), order: Date.now() });
     return [key, true];
